@@ -1,0 +1,15 @@
+rank,player_id,tag,event_id,tournament_slug,tournament_name,date,placement,num_entrants,base_points,multiplier,points
+1,4001,Player1,2001,tournament/anon-weekly-1,Anon Weekly #1,2026-03-07,1,4,100.00,0.50,50.00
+1,4001,Player1,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,1,10,100.00,0.79,79.06
+2,4003,Player3,2001,tournament/anon-weekly-1,Anon Weekly #1,2026-03-07,3,4,65.00,0.50,32.50
+2,4003,Player3,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,2,10,80.00,0.79,63.25
+3,4011,Player11,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,3,10,65.00,0.79,51.39
+4,4012,Player12,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,4,10,55.00,0.79,43.48
+5,4002,Player2,2001,tournament/anon-weekly-1,Anon Weekly #1,2026-03-07,2,4,80.00,0.50,40.00
+6,4013,Player13,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,5,10,45.00,0.79,35.58
+7,4014,Player14,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,6,10,35.00,0.79,27.67
+8,4015,Player15,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,7,10,35.00,0.79,27.67
+9,4004,Player4,2001,tournament/anon-weekly-1,Anon Weekly #1,2026-03-07,4,4,55.00,0.50,27.50
+10,4016,Player16,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,8,10,25.00,0.79,19.76
+11,4017,Player17,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,9,10,25.00,0.79,19.76
+12,4018,Player18,2101,tournament/anon-monthly-1,Anon Monthly #1,2026-04-11,10,10,18.00,0.79,14.23

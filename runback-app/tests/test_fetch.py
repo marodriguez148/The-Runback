@@ -1,11 +1,9 @@
 """DataService: a respx-mocked client against the fixtures plus an in-memory repository."""
 
-import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-import httpx
 import pytest
 import respx
 
@@ -15,7 +13,7 @@ from runback.core.fetch import DEFAULT_SEARCH_TTL, DataService, PageSizes
 from runback.core.models import Event, Period, Tournament
 from runback.core.storage.repo import Repository
 from tests.factories import make_set, make_standing
-from tests.helpers import FakeClock, FixtureServer
+from tests.helpers import FakeClock, Router
 
 YEAR_2026 = Period(start=date(2026, 1, 1), end=date(2026, 12, 31), timezone="America/New_York")
 SMALL_SLUG = "tournament/anon-weekly-1"
@@ -33,39 +31,6 @@ class Clock:
 
     def __call__(self) -> datetime:
         return self.now
-
-
-class Router:
-    """Sends each request to the fixture that holds it; records (operation, variables)."""
-
-    def __init__(self, *names: str) -> None:
-        self.servers = {name: FixtureServer(name) for name in names}
-        self.by_slug: dict[str, str] = {}
-        self.by_event: dict[int, str] = {}
-        for name, server in self.servers.items():
-            if "tournament_slug" in server.meta:
-                self.by_slug[server.meta["tournament_slug"]] = name
-            for event in server.meta.get("events", []):
-                self.by_event[event["id"]] = name
-        self.calls: list[tuple[str, dict[str, Any]]] = []
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        payload = json.loads(request.content)
-        operation = payload["query"].split("query ", 1)[1].split("(", 1)[0]
-        variables = payload["variables"]
-        self.calls.append((operation, variables))
-        if operation in ("EventStandings", "EventSets"):
-            name = self.by_event[int(variables["eventId"])]
-        elif operation == "TournamentBySlug":
-            name = self.by_slug[variables["slug"]]
-        elif operation == "TournamentSearch":
-            name = "search"
-        else:
-            name = "league"
-        return self.servers[name](request)
-
-    def operations(self) -> list[str]:
-        return [operation for operation, _ in self.calls]
 
 
 class RecordingProgress:

@@ -42,3 +42,11 @@ def full_dq_player_ids(ed: EventData) -> set[int]:
             if s.is_dq and s.winner_player_id != player_id:
                 dq_sets[player_id] += 1
     return {player_id for player_id, count in dq_sets.items() if count == all_sets[player_id]}
+
+
+def scored_entrants(ed: EventData) -> int:
+    """Entrants that count for the multiplier: distinct placed players minus the fully DQ'd.
+
+    The API's `Event.num_entrants` is ignored so DQ'd no-shows don't inflate the event.
+    """
+    return len({s.player_id for s in ed.standings} - full_dq_player_ids(ed))

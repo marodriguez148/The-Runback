@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-08T12:00:00Z",
+  "series": "anon-weekly",
+  "period": {
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "timezone": "America/New_York"
+  },
+  "scoring_config": {
+    "participation_points": 5.0,
+    "reference_entrants": 16,
+    "exponent": 0.5,
+    "min_multiplier": 0.5,
+    "max_multiplier": 2.0,
+    "head_to_head_tiebreak": true,
+    "points": {
+      "1": 100.0,
+      "2": 80.0,
+      "3": 65.0,
+      "4": 55.0,
+      "5": 45.0,
+      "7": 35.0,
+      "9": 25.0,
+      "13": 18.0,
+      "17": 12.0,
+      "25": 8.0
+    }
+  },
+  "tournaments": [
+    {
+      "id": 1001,
+      "slug": "tournament/anon-weekly-1",
+      "name": "Anon Weekly #1",
+      "start_at": "2026-03-07T18:00:00Z",
+      "event_id": 2001,
+      "num_entrants": 4,
+      "multiplier": 0.5,
+      "confidence": 100,
+      "reasons": [
+        "owner match (id 9001)",
+        "name regex matched",
+        "location match (Austin, TX)",
+        "has an event for game 1386"
+      ]
+    },
+    {
+      "id": 1101,
+      "slug": "tournament/anon-monthly-1",
+      "name": "Anon Monthly #1",
+      "start_at": "2026-04-11T18:00:00Z",
+      "event_id": 2101,
+      "num_entrants": 10,
+      "multiplier": 0.79,
+      "confidence": 65,
+      "reasons": [
+        "accepted by user",
+        "owner match (id 9001)",
+        "location match (Austin, TX)",
+        "has an event for game 1386"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "slug": "tournament/anon-weekly-2",
+      "reason": "no completed singles event for game (not completed: Ultimate Singles (ACTIVE)); accepted by user; name regex matched; has an event for game 1386 (confidence 40)"
+    }
+  ],
+  "needs_review": [],
+  "standings": [
+    {
+      "rank": 1,
+      "rank_display": "1",
+      "player_id": 4001,
+      "tag": "Player1",
+      "points": 129.06,
+      "events": 2,
+      "best_placement": 1,
+      "sets_won": 7,
+      "sets_lost": 0,
+      "win_rate": 1.0,
+      "results": [
+        {
+          "event_id": 2001,
+          "tournament_slug": "tournament/anon-weekly-1",
+          "tournament_name": "Anon Weekly #1",
+          "date": "2026-03-07",
+          "placement": 1,
+          "num_entrants": 4,
+          "base_points": 100.0,
+          "multiplier": 0.5,
+          "points": 50.0
+        },
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 1,
+          "num_entrants": 10,
+          "base_points": 100.0,
+          "multiplier": 0.79,
+          "points": 79.06
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "rank_display": "2",
+      "player_id": 4003,
+      "tag": "Player3",
+      "points": 95.75,
+      "events": 2,
+      "best_placement": 2,
+      "sets_won": 3,
+      "sets_lost": 4,
+      "win_rate": 0.4286,
+      "results": [
+        {
+          "event_id": 2001,
+          "tournament_slug": "tournament/anon-weekly-1",
+          "tournament_name": "Anon Weekly #1",
+          "date": "2026-03-07",
+          "placement": 3,
+          "num_entrants": 4,
+          "base_points": 65.0,
+          "multiplier": 0.5,
+          "points": 32.5
+        },
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 2,
+          "num_entrants": 10,
+          "base_points": 80.0,
+          "multiplier": 0.79,
+          "points": 63.25
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "rank_display": "3",
+      "player_id": 4011,
+      "tag": "Player11",
+      "points": 51.39,
+      "events": 1,
+      "best_placement": 3,
+      "sets_won": 3,
+      "sets_lost": 1,
+      "win_rate": 0.75,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 3,
+          "num_entrants": 10,
+          "base_points": 65.0,
+          "multiplier": 0.79,
+          "points": 51.39
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "rank_display": "4",
+      "player_id": 4012,
+      "tag": "Player12",
+      "points": 43.48,
+      "events": 1,
+      "best_placement": 4,
+      "sets_won": 1,
+      "sets_lost": 2,
+      "win_rate": 0.3333,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 4,
+          "num_entrants": 10,
+          "base_points": 55.0,
+          "multiplier": 0.79,
+          "points": 43.48
+        }
+      ]
+    },
+    {
+      "rank": 5,
+      "rank_display": "5",
+      "player_id": 4002,
+      "tag": "Player2",
+      "points": 40.0,
+      "events": 1,
+      "best_placement": 2,
+      "sets_won": 2,
+      "sets_lost": 2,
+      "win_rate": 0.5,
+      "results": [
+        {
+          "event_id": 2001,
+          "tournament_slug": "tournament/anon-weekly-1",
+          "tournament_name": "Anon Weekly #1",
+          "date": "2026-03-07",
+          "placement": 2,
+          "num_entrants": 4,
+          "base_points": 80.0,
+          "multiplier": 0.5,
+          "points": 40.0
+        }
+      ]
+    },
+    {
+      "rank": 6,
+      "rank_display": "6",
+      "player_id": 4013,
+      "tag": "Player13",
+      "points": 35.58,
+      "events": 1,
+      "best_placement": 5,
+      "sets_won": 1,
+      "sets_lost": 1,
+      "win_rate": 0.5,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 5,
+          "num_entrants": 10,
+          "base_points": 45.0,
+          "multiplier": 0.79,
+          "points": 35.58
+        }
+      ]
+    },
+    {
+      "rank": 7,
+      "rank_display": "7",
+      "player_id": 4014,
+      "tag": "Player14",
+      "points": 27.67,
+      "events": 1,
+      "best_placement": 6,
+      "sets_won": 0,
+      "sets_lost": 2,
+      "win_rate": 0.0,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 6,
+          "num_entrants": 10,
+          "base_points": 35.0,
+          "multiplier": 0.79,
+          "points": 27.67
+        }
+      ]
+    },
+    {
+      "rank": 8,
+      "rank_display": "8",
+      "player_id": 4015,
+      "tag": "Player15",
+      "points": 27.67,
+      "events": 1,
+      "best_placement": 7,
+      "sets_won": 0,
+      "sets_lost": 1,
+      "win_rate": 0.0,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 7,
+          "num_entrants": 10,
+          "base_points": 35.0,
+          "multiplier": 0.79,
+          "points": 27.67
+        }
+      ]
+    },
+    {
+      "rank": 9,
+      "rank_display": "9",
+      "player_id": 4004,
+      "tag": "Player4",
+      "points": 27.5,
+      "events": 1,
+      "best_placement": 4,
+      "sets_won": 0,
+      "sets_lost": 1,
+      "win_rate": 0.0,
+      "results": [
+        {
+          "event_id": 2001,
+          "tournament_slug": "tournament/anon-weekly-1",
+          "tournament_name": "Anon Weekly #1",
+          "date": "2026-03-07",
+          "placement": 4,
+          "num_entrants": 4,
+          "base_points": 55.0,
+          "multiplier": 0.5,
+          "points": 27.5
+        }
+      ]
+    },
+    {
+      "rank": 10,
+      "rank_display": "10",
+      "player_id": 4016,
+      "tag": "Player16",
+      "points": 19.76,
+      "events": 1,
+      "best_placement": 8,
+      "sets_won": 0,
+      "sets_lost": 1,
+      "win_rate": 0.0,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 8,
+          "num_entrants": 10,
+          "base_points": 25.0,
+          "multiplier": 0.79,
+          "points": 19.76
+        }
+      ]
+    },
+    {
+      "rank": 11,
+      "rank_display": "11",
+      "player_id": 4017,
+      "tag": "Player17",
+      "points": 19.76,
+      "events": 1,
+      "best_placement": 9,
+      "sets_won": 0,
+      "sets_lost": 1,
+      "win_rate": 0.0,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 9,
+          "num_entrants": 10,
+          "base_points": 25.0,
+          "multiplier": 0.79,
+          "points": 19.76
+        }
+      ]
+    },
+    {
+      "rank": 12,
+      "rank_display": "12",
+      "player_id": 4018,
+      "tag": "Player18",
+      "points": 14.23,
+      "events": 1,
+      "best_placement": 10,
+      "sets_won": 0,
+      "sets_lost": 1,
+      "win_rate": 0.0,
+      "results": [
+        {
+          "event_id": 2101,
+          "tournament_slug": "tournament/anon-monthly-1",
+          "tournament_name": "Anon Monthly #1",
+          "date": "2026-04-11",
+          "placement": 10,
+          "num_entrants": 10,
+          "base_points": 18.0,
+          "multiplier": 0.79,
+          "points": 14.23
+        }
+      ]
+    }
+  ]
+}

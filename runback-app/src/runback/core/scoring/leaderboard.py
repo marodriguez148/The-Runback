@@ -8,7 +8,12 @@ from zoneinfo import ZoneInfo
 from runback.core.config import DEFAULT_TIMEZONE, ScoringConfig
 from runback.core.identity import IdentityResolver
 from runback.core.models import EventData, EventResult, LeaderboardRow, Player
-from runback.core.scoring.points import base_points, full_dq_player_ids, multiplier
+from runback.core.scoring.points import (
+    base_points,
+    full_dq_player_ids,
+    multiplier,
+    scored_entrants,
+)
 from runback.core.scoring.tiebreak import rank_rows
 
 
@@ -46,7 +51,7 @@ def build_leaderboard(
 
         disqualified = full_dq_player_ids(ed)
         scored = [s for s in ed.standings if s.player_id not in disqualified]
-        num_entrants = len({s.player_id for s in scored})
+        num_entrants = scored_entrants(ed)
         event_multiplier = multiplier(num_entrants, cfg)
         for standing in scored:
             base = base_points(standing.placement, cfg)

@@ -624,6 +624,7 @@ def normalize_tag(tag: str) -> str                                         # cas
 def multiplier(num_entrants: int, cfg: ScoringConfig) -> float
 def base_points(placement: int, cfg: ScoringConfig) -> float
 def full_dq_player_ids(ed: EventData) -> set[int]
+def scored_entrants(ed: EventData) -> int            # distinct placed players minus fully DQ'd
 
 # core/scoring/tiebreak.py
 SetWins = Mapping[tuple[int, int], int]          # (winner_id, loser_id) -> sets won, canonical IDs, no DQs
@@ -638,13 +639,19 @@ def build_leaderboard(events: list[EventData], cfg: ScoringConfig,
 
 # core/service.py
 def run_leaderboard(cfg: AppConfig, series: str, period: Period, data: DataService, repo: Repository,
-                    prompter: Prompter | None, progress: ProgressReporter) -> Leaderboard
-def load_event_data(...) -> tuple[list[EventData], DiscoveryResult]          # shared with h2h
+                    prompter: Prompter | None, progress: ProgressReporter, *,
+                    clock: Callable[[], datetime] = utc_now) -> Leaderboard   # clock -> generated_at
+def load_event_data(cfg: AppConfig, series: str, period: Period, data: DataService, repo: Repository,
+                    prompter: Prompter | None, progress: ProgressReporter
+                    ) -> tuple[list[EventData], DiscoveryResult]          # shared with h2h
+# EventData lines up 1:1 with the returned DiscoveryResult.included. Included tournaments with no
+# usable event move to excluded (selection "skipped") or needs_review, selection reason first.
 
 # core/export/*.py
 def to_json(lb: Leaderboard) -> str
 def to_csv(lb: Leaderboard) -> str
 def to_detail_csv(lb: Leaderboard) -> str
+# rounding only here (core/export/rounding.py): points/multipliers 2 places, win_rate 4 places
 ```
 
 ## 19. Future feature: head-to-head stats

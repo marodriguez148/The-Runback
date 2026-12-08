@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 11 — `docs/steps/11-service-exports.md`
+**Next step:** 12 — `docs/steps/12-cli.md`
 
 ## Status
 | Step | Status | Commit |
@@ -15,7 +15,7 @@
 | 08 Event selection | done | |
 | 09 Identity | done | |
 | 10 Scoring | done | |
-| 11 Service + exports | todo | |
+| 11 Service + exports | done | |
 | 12 CLI | todo | |
 | 13 Polish | todo | |
 | 14 H2H core (future) | todo | |
@@ -71,6 +71,12 @@
 - step 10: W-L counts sets with a winner and `is_dq` false, by canonical ID; a set between two aliases of one player is skipped. If two aliases both placed at one event, only the better placement counts (one result, one attendance).
 - step 10: tiebreak details: no sets (`win_rate None`) compares as 0%; points compare at 9 decimals (`tiebreak.POINTS_PRECISION`) so float-sum noise still ties (stored totals stay unrounded, summed with `math.fsum`). Head-to-head applies only to a group of exactly two after steps 1-3; a three-way tie split by best placement doesn't re-apply it. Shared ranks list players by `(normalize_tag(tag), tag, player_id)`.
 - step 10: event time = `event.start_at`, falling back to `tournament.start_at`; used for `EventResult.date` (local date), result order within a row, and `display_tag`. Passing the same event twice raises `ValueError`.
+- step 11: event-selection outcomes: "skipped" → `excluded`, "needs_review" → `needs_review`; the candidate's status changes to match and the selection reason goes first in its `reasons`. Lists stay in start order.
+- step 11: `Leaderboard.excluded` / `needs_review` entries are `{"slug", "reason"}`, reason = `"; ".join(reasons) + " (confidence N)"` (`"no signals"` when empty). `excluded` includes every discovery-excluded candidate (low score, config, user/saved reject).
+- step 11: `IncludedTournament.num_entrants`/`multiplier` use the scored entrant count (minus fully DQ'd), same as the per-player results. `scoring_config` = `cfg.scoring.model_dump(mode="json")` (points keys become strings).
+- step 11: export rounding (`core/export/rounding.py`): points, base points and multipliers to 2 places; `win_rate` stays a fraction rounded to **4** places (= 2 decimals of a percent). CSV writes numbers as `%.2f`, `Win%` as a percentage (`66.67`), blank when the player has no sets. Line endings are `\n`.
+- step 11: CSV header: `Rank,Player,Points,Events,Best,W-L,Win%,player_id` (Rank = `rank_display`). Detail CSV: `rank,player_id,tag,event_id,tournament_slug,tournament_name,date,placement,num_entrants,base_points,multiplier,points`, players in rank order, results in date order.
+- step 11: a `ParseError` from fetching one tournament's event (e.g. a mislabelled team event) still aborts the whole run; it isn't turned into needs-review.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -92,6 +98,8 @@
 - step 09: `find_duplicates(players, *, resolver: IdentityResolver | None = None)`: the resolver supplies canonical IDs (without it, each ID is its own), so groups already merged by aliases drop out. New `identity.normalize_tag(tag) -> str`.
 
 - step 10: `build_leaderboard` gains keyword-only `timezone: str = DEFAULT_TIMEZONE` (for `EventResult.date`); step 11 must pass `cfg.timezone`. New `core/scoring/tiebreak.py`: `rank_rows(rows, set_wins, *, head_to_head)`, `primary_key(row)`, `SetWins`, `POINTS_PRECISION`. Tests: `tests/test_points.py`, `tests/test_tiebreak.py` (`row(...)` helper builds unranked `LeaderboardRow`s), `tests/test_leaderboard.py` (`event(n, {player: placement}, sets)` helper; worked example).
+
+- step 11: `run_leaderboard` gains keyword-only `clock: Callable[[], datetime]` (aware UTC; sets `generated_at`). It builds `IdentityResolver(cfg.aliases)` before any fetching. `load_event_data(cfg, series, period, data, repo, prompter, progress)` returns event data aligned 1:1 with the returned `DiscoveryResult.included`; unknown series → `ConfigError`; it only calls `progress.message` (one line per tournament moved out of included). New `scoring.points.scored_entrants(ed) -> int`. New `core/export/rounding.py` (`round_points`, `round_win_rate`) and `csv_export.COLUMNS` / `DETAIL_COLUMNS`. Tests: `tests/helpers.py::Router` (moved from `test_fetch.py`); `tests/conftest.py` adds `pytest --update-golden` and a `golden(name, text)` fixture; golden files in `tests/golden/`.
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
@@ -122,4 +130,5 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - step 06: cached `EventData.players` carry each player's latest-fetched tag (the `players` table is global), while a fresh fetch carries the tag used at that event. If step 09's `display_tag` needs per-event tags for cached events, re-read them from `standings.raw_json` (`entrant.participants[0].gamerTag`/`prefix`).
 - step 06: the search TTL isn't in the config file yet; step 12 could add a key and pass `search_ttl`.
 - step 07: `DiscoveryResult` has no "include slug not found" or per-candidate source list; the CLI (step 12) shows `Candidate.reasons` only. Prompted candidates lack event/entrant counts in `Candidate`; step 12's prompt may want to look them up (SPEC §5.4 asks for entrants).
+- step 11: `to_json`/`to_csv`/`to_detail_csv` return strings; step 12 writes the files (detail as `<name>_detail.csv`, §12). The `small`/`large` fixtures need different page sizes, so `tests/test_service.py` caches `large` first with its own `DataService`.
 - Config error line numbers come from a best-effort TOML line scan (`_key_lines`); missing keys point at their table header.
