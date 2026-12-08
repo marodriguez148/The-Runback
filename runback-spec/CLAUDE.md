@@ -2,6 +2,12 @@
 
 Python CLI that builds a points leaderboard for a start.gg tournament series over a time period. Full spec: `docs/SPEC.md`. The build is split into small steps in `docs/steps/`.
 
+## Folder layout
+
+Spec and code live in separate folders under `Runback/`:
+- `runback-spec/`: this file, `PROGRESS.md`, `docs/` (spec and step files). No code here.
+- `runback-app/`: the uv project (`pyproject.toml`, `src/runback/`, `tests/`). Every code path in the spec and step files (`src/...`, `tests/...`, `.gitignore`, etc.) is relative to `runback-app/`, and every `uv` command runs from there.
+
 ## One step per session
 
 Each session builds **exactly one step**, and the context is cleared afterwards. Everything the next session needs has to be in the repo, not in this conversation.
@@ -18,7 +24,7 @@ Each session builds **exactly one step**, and the context is cleared afterwards.
 - Keep to the step's scope. If you spot something outside it, note it in `PROGRESS.md` under "Notes for later" instead of doing it.
 
 **End of session** (required)
-1. All checks pass: `uv run pytest -q`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src/runback/core`.
+1. All checks pass (run in `runback-app/`): `uv run pytest -q`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src/runback/core`.
 2. Update `PROGRESS.md`: mark the step done, set "Next step", and record any decisions, deviations, new contract details and known gaps. Keep it short: facts the next session needs, not a diary.
 3. If you changed a contract, update SPEC §18 to match.
 4. Commit: `step NN: <summary>`.

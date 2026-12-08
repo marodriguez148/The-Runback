@@ -465,7 +465,7 @@ class Leaderboard(BaseModel):        # serializes to the §12 JSON
     standings: list[LeaderboardRow]
 ```
 
-Config models (`core/config.py`): `AppConfig`, `SeriesConfig`, `DiscoveryConfig`, `ScoringConfig`, `ApiConfig`, mirroring §10. `AppConfig.aliases: dict[int, list[int]]`.
+Config models (`core/config.py`): `AppConfig`, `SeriesConfig`, `DiscoveryConfig`, `ScoringConfig`, `ApiConfig`, mirroring §10. `AppConfig.aliases: dict[int, list[int]]`. Helpers: `SeriesConfig.seasons: dict[str, SeasonConfig]` (`SeasonConfig.from_` / `.to`, TOML key `from`), `SeriesConfig.expected_location: Location | None` (`city`, `state`), `DiscoveryConfig.weights: DiscoveryWeights`, `ScoringConfig.points: dict[int, float]`. Empty `name_regex` / `event_name_exclude` become `None`.
 
 ### 18.2 Protocols (`core/progress.py`)
 

@@ -1,0 +1,25 @@
+"""Exception hierarchy. The CLI maps these to exit codes (SPEC §11)."""
+
+
+class RunbackError(Exception):
+    """Base class for every error Runback raises on purpose."""
+
+
+class ConfigError(RunbackError):
+    """Invalid config file, or invalid period/series options."""
+
+
+class AuthError(RunbackError):
+    """Missing or rejected start.gg API token."""
+
+
+class ApiError(RunbackError):
+    """start.gg API failure after retries."""
+
+
+class RateLimitError(ApiError):
+    """start.gg rate limit hit and not recovered by retrying."""
+
+
+class ComplexityError(ApiError):
+    """Query rejected for exceeding start.gg's complexity limit."""
