@@ -499,6 +499,7 @@ class RunbackError(Exception); class ConfigError(RunbackError); class AuthError(
 class ApiError(RunbackError); class RateLimitError(ApiError); class ComplexityError(ApiError)
 class ServerError(ApiError); class NetworkError(ApiError)          # 5xx / no response, after retries
 class ParseError(ApiError)                                          # raw object can't become a model
+class CacheError(RunbackError)                                      # cache unusable (schema newer than code)
 
 # core/api/auth.py
 def get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str  # env, then ./.env; raises AuthError
@@ -535,24 +536,39 @@ def parse_set(raw: dict, event_id: int) -> SetResult                      # Pars
 def is_singles_event(raw: dict) -> bool
 def entrant_player_ids(entrant: dict) -> list[int]
 
+# core/storage/db.py
+MEMORY = ":memory:"
+def default_db_path(cache_dir: Path | None = None) -> Path    # <cache_dir or user_cache_dir("runback")>/cache.db
+def connect(db_path: Path | str) -> sqlite3.Connection        # FKs on, WAL for files, migrates; autocommit
+def transaction(conn) -> ContextManager[None]                 # BEGIN/COMMIT, ROLLBACK on error
+def migrate(conn) -> None; def schema_version(conn) -> int    # CacheError if db is newer than MIGRATIONS
+
 # core/storage/repo.py
-class Repository:
-    def __init__(self, db_path: Path | str): ...            # ":memory:" allowed; runs migrations
-    def upsert_tournaments(self, ts: list[Tournament], raw: list[dict]) -> None
+class Repository:                                         # also close() and context manager
+    def __init__(self, db_path: Path | str, *, clock: Callable[[], datetime] = utc_now): ...
+                                                          # ":memory:" allowed; runs migrations
+    # Every upsert: (models: Sequence[Model], raw: Sequence[dict] | None = None) -> None.
+    # raw lines up 1:1 with models (ValueError otherwise) and goes into raw_json.
+    # Parents first: tournaments -> events -> standings/sets (sqlite3.IntegrityError otherwise).
+    def upsert_tournaments(self, ts, raw=None) -> None
     def get_tournament(self, tid: int) -> Tournament | None
-    def upsert_events / get_events(tournament_id) / upsert_standings / get_standings(event_id)
-    def upsert_sets / get_sets(event_id) / upsert_players / get_players(ids)
+    def upsert_events(self, events, raw=None); def get_events(self, tournament_id: int) -> list[Event]  # by id
+    def upsert_standings(self, standings, raw=None)       # also writes entrants (raw: standing["entrant"])
+    def get_standings(self, event_id: int) -> list[Standing]                # by placement, entrant_id
+    def upsert_sets(self, sets, raw=None); def get_sets(self, event_id: int) -> list[SetResult]   # by id
+    def upsert_players(self, players, raw=None)
+    def get_players(self, ids: Iterable[int]) -> dict[int, Player]          # missing IDs left out
     def is_event_final(self, event_id: int) -> bool
-    def mark_event_final(self, event_id: int) -> None
+    def mark_event_final(self, event_id: int) -> None     # ValueError unless cached and COMPLETED
     def get_search_cache(self, key: str, max_age: timedelta) -> list[int] | None
     def put_search_cache(self, key: str, tournament_ids: list[int]) -> None
     def save_decision(self, series: str, tournament_id: int, decision: Literal["accept","reject"]) -> None
     def get_decisions(self, series: str) -> dict[int, str]
-    def clear_decisions(self, series: str) -> None
+    def clear_decisions(self, series: str) -> None        # decisions AND event choices for the series
     def save_event_choice(self, series: str, tournament_id: int, event_id: int) -> None
     def get_event_choices(self, series: str) -> dict[int, int]
-    def clear(self) -> None
-    def info(self) -> dict[str, Any]
+    def clear(self) -> None                               # cached API data only; keeps decisions/choices
+    def info(self) -> dict[str, Any]                      # {"path", "size_bytes", "counts": {table: rows}}
 
 # core/fetch.py
 class DataService:

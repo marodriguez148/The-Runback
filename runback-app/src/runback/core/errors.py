@@ -36,3 +36,7 @@ class NetworkError(ApiError):
 class ParseError(ApiError):
     """A start.gg object couldn't be turned into a model: missing fields, a bye or
     placeholder set, or a team entrant where a single player was expected."""
+
+
+class CacheError(RunbackError):
+    """The cache database can't be used, e.g. its schema is newer than this Runback."""

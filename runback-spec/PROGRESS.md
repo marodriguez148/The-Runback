@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 05 — `docs/steps/05-cache.md` (09 also only needs 02)
+**Next step:** 06 — `docs/steps/06-data-service.md` (09 also only needs 02)
 
 ## Status
 | Step | Status | Commit |
@@ -9,7 +9,7 @@
 | 02 Models + protocols | done | |
 | 03 API client | done | |
 | 04 Queries, parsing, fixtures | done | |
-| 05 Cache | todo | |
+| 05 Cache | done | |
 | 06 Data service | todo | |
 | 07 Discovery | todo | |
 | 08 Event selection | todo | |
@@ -43,6 +43,12 @@
 - step 04: `is_dq` = `displayScore` is "DQ" (case/space-insensitive) **or** a slot game score is -1. Negative scores become `None`. Slot 0 = player A, slot 1 = player B.
 - step 04: `TournamentSearch` takes the whole `$filter: TournamentPageFilter!` as a variable (callers send only the keys they use), sorted `"startAt asc"`.
 - step 04: fixture recorder anonymizes user slugs to `user/anon<N>` instead of dropping them, so linked vs guest is preserved.
+- step 05: `clear()` (`runback cache clear`) deletes cached API data only; saved decisions and event choices survive. `clear_decisions(series)` (`runback decisions clear`) clears both decisions and event choices for that series (SPEC §11 says it resets "discovery/event choices").
+- step 05: the final flag lives in `fetch_log(event_id, final, fetched_at)`. `mark_event_final` raises `ValueError` unless the event is cached with state COMPLETED (enforces §13 in storage).
+- step 05: foreign keys only on cached data: events→tournaments, entrants/standings/sets/fetch_log→events (`ON DELETE CASCADE`). None to players, none on decision tables. Upserts use `ON CONFLICT DO UPDATE` (not `INSERT OR REPLACE`, which would cascade-delete children).
+- step 05: timestamps stored as ISO-8601 UTC text, bools as 0/1; table columns are named after model fields. Search-cache entries at exactly `max_age` still count as fresh.
+- step 05: `upsert_standings` also writes the `entrants` table (id, event_id, player_id; raw = `raw_standing["entrant"]`).
+- step 05: `.gitignore` also ignores `*.db-wal` / `*.db-shm` (WAL side files).
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -52,6 +58,8 @@
 - step 02 (addition): `UtcDatetime` type alias in `core/models.py`. Test helpers: `tests/helpers.py::ScriptedPrompter(candidates=, events=, players=)` (per-method answer queues, `.calls`, `.unused()`, raises `AssertionError` when out of answers); `tests/factories.py`: `make_tournament/make_event/make_player/make_players(n, start_id=101)/make_standing/make_set/make_event_data` (fixed default IDs: tournament 1, event 10, players 101+, entrant = player+1000, set 500). Import as `from tests.factories import ...`.
 
 - step 04 (addition): `errors.ParseError(ApiError)` (raw object can't become a model; exit 3). `core/api/parse.py` also exports `is_singles_event(raw) -> bool`, `entrant_player_ids(entrant) -> list[int]`, `SINGLES_EVENT_TYPE = 1`. Parsers take `dict[str, Any]`. `core/api/queries.py`: `TOURNAMENT_SEARCH` (vars `filter`), `TOURNAMENT_BY_SLUG` (`slug`), `LEAGUE_EVENTS` (`slug`), `EVENT_STANDINGS` / `EVENT_SETS` (`eventId`), each paginated one with a `*_PATH` for `paginate`, and default page sizes `STANDINGS_PER_PAGE=100`, `SETS_PER_PAGE=40`, `TOURNAMENTS_PER_PAGE=50`, `LEAGUE_EVENTS_PER_PAGE=50`.
+
+- step 05: `Repository` details (SPEC §18.3 updated): every upsert is `(models: Sequence, raw: Sequence[dict] | None = None)` (raw was required for tournaments in the spec; now optional everywhere, length must match → `ValueError`); `get_players(ids: Iterable[int]) -> dict[int, Player]` (missing IDs omitted); keyword-only `clock: Callable[[], datetime]` (aware UTC) for search-cache tests; `close()` / context manager; `info()` → `{"path", "size_bytes", "counts": {table: rows}}`. New `core/storage/db.py`: `MEMORY`, `default_db_path(cache_dir=None)`, `connect`, `transaction`, `migrate`, `schema_version`, `MIGRATIONS` (append-only list of statement lists). New `errors.CacheError(RunbackError)` (db schema newer than code).
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
@@ -77,4 +85,6 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - step 04: `parse_set` raises `ParseError` for preview sets (non-numeric ID), byes/placeholders (≠ 2 slot entrants) and team entrants. The data service (step 06) must skip/handle those rather than crash; unfinished events can contain preview sets.
 - step 04: the singles fallback (every entrant has one participant) is not applied by `parse_event`; step 08 can use `parse.entrant_player_ids(entrant)` on standings.
 - step 04: test helpers: `tests/helpers.py::FIXTURES_DIR`, `load_fixture(name, file)`, `fixture_nodes(name, prefix)`, `FixtureServer(name)` (respx side effect; `.requests` records `(operation, variables)`).
+- step 05: upserts never delete stale rows, so `get_standings`/`get_sets` for a non-final event may include rows from an earlier fetch (e.g. dropped entrants). Step 06 should serve only final events from the cache and always refetch others.
+- step 05: step 12 must map `CacheError` to an exit code (suggest 1) and use `default_db_path(--cache-dir)`.
 - Config error line numbers come from a best-effort TOML line scan (`_key_lines`); missing keys point at their table header.

@@ -20,3 +20,5 @@ htmlcov/
 # Runback local files
 *.sqlite3
 *.db
+*.db-wal
+*.db-shm
