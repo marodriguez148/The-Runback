@@ -54,3 +54,18 @@ def _next[T](queue: deque[T], method: str) -> T:
     if not queue:
         raise AssertionError(f"ScriptedPrompter.{method} called with no queued answer")
     return queue.popleft()
+
+
+class FakeClock:
+    """A monotonic clock plus a `sleep` that advances it instantly and records each call."""
+
+    def __init__(self, start: float = 0.0) -> None:
+        self.now = start
+        self.sleeps: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds

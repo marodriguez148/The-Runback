@@ -497,13 +497,26 @@ def write_template(path: Path) -> None
 # core/errors.py
 class RunbackError(Exception); class ConfigError(RunbackError); class AuthError(RunbackError)
 class ApiError(RunbackError); class RateLimitError(ApiError); class ComplexityError(ApiError)
+class ServerError(ApiError); class NetworkError(ApiError)          # 5xx / no response, after retries
+
+# core/api/auth.py
+def get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str  # env, then ./.env; raises AuthError
+
+# core/api/ratelimit.py
+class TokenBucket:
+    def __init__(self, requests_per_minute: int, *, clock: Callable[[], float],
+                 sleep: Callable[[float], None], burst: int = 5): ...
+    def acquire(self) -> None
 
 # core/api/client.py
 class Transport(Protocol):
-    def post(self, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
+    def post(self, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...   # raises NetworkError
+class HttpxTransport:   # Transport over httpx; ENDPOINT = "https://api.start.gg/gql/alpha"
+    def __init__(self, token: str, *, url: str = ENDPOINT, timeout: float = 30.0): ...
 class StartGGClient:
     def __init__(self, token: str, requests_per_minute: int = 70, transport: Transport | None = None,
-                 sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic): ...
+                 sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
+                 *, max_attempts: int = 5, rng: random.Random | None = None): ...   # also close() / context manager
     def execute(self, query: str, variables: dict[str, Any]) -> dict[str, Any]   # returns `data`
     def paginate(self, query: str, variables: dict[str, Any], path: str,
                  per_page: int) -> Iterator[dict[str, Any]]                     # yields nodes; halves per_page on ComplexityError

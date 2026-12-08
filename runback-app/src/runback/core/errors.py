@@ -23,3 +23,11 @@ class RateLimitError(ApiError):
 
 class ComplexityError(ApiError):
     """Query rejected for exceeding start.gg's complexity limit."""
+
+
+class ServerError(ApiError):
+    """start.gg answered with HTTP 5xx and kept doing so after retries."""
+
+
+class NetworkError(ApiError):
+    """Couldn't reach start.gg (connection failure, timeout) after retries."""
