@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 12 — `docs/steps/12-cli.md`
+**Next step:** 13 — `docs/steps/13-polish.md`
 
 ## Status
 | Step | Status | Commit |
@@ -16,7 +16,7 @@
 | 09 Identity | done | |
 | 10 Scoring | done | |
 | 11 Service + exports | done | |
-| 12 CLI | todo | |
+| 12 CLI | done | |
 | 13 Polish | todo | |
 | 14 H2H core (future) | todo | |
 | 15 H2H CLI (future) | todo | |
@@ -77,6 +77,13 @@
 - step 11: export rounding (`core/export/rounding.py`): points, base points and multipliers to 2 places; `win_rate` stays a fraction rounded to **4** places (= 2 decimals of a percent). CSV writes numbers as `%.2f`, `Win%` as a percentage (`66.67`), blank when the player has no sets. Line endings are `\n`.
 - step 11: CSV header: `Rank,Player,Points,Events,Best,W-L,Win%,player_id` (Rank = `rank_display`). Detail CSV: `rank,player_id,tag,event_id,tournament_slug,tournament_name,date,placement,num_entrants,base_points,multiplier,points`, players in rank order, results in date order.
 - step 11: a `ParseError` from fetching one tournament's event (e.g. a mislabelled team event) still aborts the whole run; it isn't turned into needs-review.
+- step 12: CLI layout: `cli/app.py` (commands), `cli/context.py` (`State` = global options + `out`/`err` rich consoles; `PeriodArgs`; `open_session(state, series, period_args, *, no_input, refresh)` → `Session(cfg, series, period, default_period, repo, data, progress, prompter)`; `make_client(cfg)`; `open_repo(path)`; module `PAGE_SIZES`), `cli/errors.py` (`UsageError(RunbackError)`, `exit_code`, `exit_on_error`), `cli/prompts.py` (`TerminalPrompter`), `cli/render.py` (tables, `RichProgress`). Tests patch `context.make_client` and `context.PAGE_SIZES`.
+- step 12: global flags `--config` (default `runback.toml`), `--cache-dir`, `-v`, `-q`. Exit codes: `AuthError` 2, `ApiError` (incl. `ParseError`) 3, any other `RunbackError` (`ConfigError`, `CacheError`, CLI `UsageError`) 1. Message `Error: ...` in red on stderr; traceback only with `-v`. Non-Runback exceptions are bugs and propagate.
+- step 12: prompts, progress and status notes go to **stderr**; stdout carries only the table / CSV / JSON. Progress bars are transient, one per paginated fetch, and drawn only when stderr is a terminal. `-q` hides bars, messages and notes (not errors or prompts). A prompt hitting EOF on stdin → exit 1 "pass --no-input".
+- step 12: `leaderboard`: `--output` needs csv/json; `--detail` needs `--format csv --output PATH` and writes `<stem>_detail.csv` beside it; output folder must exist. All checked before fetching (exit 1). Files are written with `
+` line endings. `--top N` keeps rows with `rank <= N` (ties at the cut stay), applied to every format. Default period → note in the table header, or on stderr for csv/json.
+- step 12: `discover` shows discovery only (no event selection), included → needs review → excluded. `player` and `players dupes` accept `--no-input` too (not in §11). `player` runs `load_event_data` + `build_leaderboard` itself (not `run_leaderboard`, which would prompt again for skipped candidates); matches are merged by canonical ID, the newest event's tag wins; ambiguous + `--no-input` → exit 1; a found player with no scored results → message, exit 0. `decisions`/`cache` commands don't read the config and don't create a cache that doesn't exist.
+- step 12: loguru's `-v` sink looks up `sys.stderr` on every write, so rich's live-display redirect prints logs above the progress bar instead of through it.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -116,19 +123,19 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - Not yet seen live: preview sets (`preview_...` IDs) in unstarted/active events, and a populated league.
 
 ## Known gaps / notes for later
-- `resolve_period` doesn't record whether the default (year-to-date) period was used; the CLI (step 12) must say so in output (SPEC §7) by checking that no period flags were passed.
-- `runback init` is the only command; global flags (`--config`, `-v`, `-q`) and exit-code mapping come in step 12. `init` exits 1 when the file exists without `--force`.
+- step 12: Typer/click usage errors (unknown option, missing argument, bad date format) exit **2**, which collides with the token exit code in §11. Step 13 could remap them to 1.
+- step 12: `init` keeps its own error handling (exit 1 when the file exists without `--force`). No KeyboardInterrupt handling yet (Ctrl-C shows a traceback).
+- step 12: the prompt shows `Tournament.num_attendees` as "Entrants" (`Candidate` has no event entrant count). Box-drawing tables rendered fine when stdout was redirected in PowerShell; not tested on a legacy cp1252 console.
 - step 03: the live smoke test now passes (run in step 04 via the token wrapper above).
-- Logging (added outside the step plan): core logs through loguru (`from loguru import logger`); `runback/__init__.py` disables the `runback` namespace so core stays silent by default. `runback -v` (`cli/log.py::setup_logging`) enables it at DEBUG to stderr. Logged: each API request (operation + variables, never the token), retries with backoff, page-size cuts, lookup-cache hit/miss, event cache vs fetch, migrations, token source, each discovery decision. Tests: `tests/conftest.py` `logs` fixture collects `"LEVEL message"` strings; an autouse fixture resets loguru after each test. Step 12 still owns `-q` and the traceback-on-`-v` behaviour, and should check that logs don't garble rich progress bars.
+- Logging (added outside the step plan): core logs through loguru (`from loguru import logger`); `runback/__init__.py` disables the `runback` namespace so core stays silent by default. `runback -v` (`cli/log.py::setup_logging`) enables it at DEBUG to stderr. Logged: each API request (operation + variables, never the token), retries with backoff, page-size cuts, lookup-cache hit/miss, event cache vs fetch, migrations, token source, each discovery decision. Tests: `tests/conftest.py` `logs` fixture collects `"LEVEL message"` strings; an autouse fixture resets loguru after each test. Step 12 added `-q`, tracebacks on `-v`, and the progress-safe log sink.
 - Aliases are only type-checked at config load; conflicts/cycles raise `ConfigError` when `IdentityResolver` is built (step 09). Step 11/12 should build it early so the error surfaces before any fetching.
 - step 04: fixtures are still hand-written; recording real ones (`scripts/record_fixtures.py`) is optional. `LeagueEvents` hasn't been run against a real league.
 - step 04: `parse_set` raises `ParseError` for preview sets (non-numeric ID), byes/placeholders (≠ 2 slot entrants) and team entrants. The data service (step 06) must skip/handle those rather than crash; unfinished events can contain preview sets.
 - step 04: the singles fallback (every entrant has one participant) is not applied by `parse_event`; step 08 can use `parse.entrant_player_ids(entrant)` on standings.
 - step 04: test helpers: `tests/helpers.py::FIXTURES_DIR`, `load_fixture(name, file)`, `fixture_nodes(name, prefix)`, `FixtureServer(name)` (respx side effect; `.requests` records `(operation, variables)`).
 - step 05: upserts never delete stale rows, so `get_standings`/`get_sets` for a non-final event may include rows from an earlier fetch (e.g. dropped entrants). Step 06 should serve only final events from the cache and always refetch others.
-- step 05: step 12 must map `CacheError` to an exit code (suggest 1) and use `default_db_path(--cache-dir)`.
 - step 06: cached `EventData.players` carry each player's latest-fetched tag (the `players` table is global), while a fresh fetch carries the tag used at that event. If step 09's `display_tag` needs per-event tags for cached events, re-read them from `standings.raw_json` (`entrant.participants[0].gamerTag`/`prefix`).
-- step 06: the search TTL isn't in the config file yet; step 12 could add a key and pass `search_ttl`.
+- step 06: the search TTL isn't in the config file yet (step 12 didn't add one); a later step could add a key and pass `search_ttl`.
 - step 07: `DiscoveryResult` has no "include slug not found" or per-candidate source list; the CLI (step 12) shows `Candidate.reasons` only. Prompted candidates lack event/entrant counts in `Candidate`; step 12's prompt may want to look them up (SPEC §5.4 asks for entrants).
-- step 11: `to_json`/`to_csv`/`to_detail_csv` return strings; step 12 writes the files (detail as `<name>_detail.csv`, §12). The `small`/`large` fixtures need different page sizes, so `tests/test_service.py` caches `large` first with its own `DataService`.
+- step 11: `to_json`/`to_csv`/`to_detail_csv` return strings; the CLI writes the files (step 12). The `small`/`large` fixtures need different page sizes, so `tests/test_service.py` caches `large` first with its own `DataService`.
 - Config error line numbers come from a best-effort TOML line scan (`_key_lines`); missing keys point at their table header.
