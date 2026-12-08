@@ -1,12 +1,12 @@
 # PROGRESS
 
-**Next step:** 02 — `docs/steps/02-models-protocols.md`
+**Next step:** 03 — `docs/steps/03-api-client.md` (05 and 09 also only need 02)
 
 ## Status
 | Step | Status | Commit |
 |---|---|---|
 | 01 Scaffold + config | done | |
-| 02 Models + protocols | todo | |
+| 02 Models + protocols | done | |
 | 03 API client | todo | |
 | 04 Queries, parsing, fixtures | todo | |
 | 05 Cache | todo | |
@@ -29,11 +29,16 @@
 - step 01: `SeriesConfig` requires `display_name`, `videogame_id`, and at least one of `search_terms`/`owner_ids`/`league_slug`/`include_slugs`.
 - step 01: `resolve_period` partial dates: only `--from` → runs to `today`; only `--to` → starts Jan 1 of `to`'s year. All period/series option errors raise `ConfigError` (CLI exit 1). Unknown series lists configured ones.
 - step 01: `Period.contains` raises `ValueError` on naive datetimes.
+- step 02: all timestamp fields use `UtcDatetime` (`AwareDatetime` + convert to UTC): naive values are rejected, other zones are normalised to UTC.
+- step 02: `Leaderboard` serializes `period` as `{"from","to","timezone"}` (§12) and accepts that shape (or a `Period`) on validation; `Period` itself keeps `start`/`end`.
+- step 02: `SetResult.loser_player_id()` raises `ValueError` if the winner is neither player.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
 <!-- "step NN: Module.function signature changed to ..." -->
 - step 01 (addition, no signature change): config helper models `SeasonConfig` (`from_`, alias `from`), `Location`, `DiscoveryWeights`; constants `DEFAULT_TIMEZONE`, `DEFAULT_POINTS`, `TEMPLATE` in `core/config.py`.
+
+- step 02 (addition): `UtcDatetime` type alias in `core/models.py`. Test helpers: `tests/helpers.py::ScriptedPrompter(candidates=, events=, players=)` (per-method answer queues, `.calls`, `.unused()`, raises `AssertionError` when out of answers); `tests/factories.py`: `make_tournament/make_event/make_player/make_players(n, start_id=101)/make_standing/make_set/make_event_data` (fixed default IDs: tournament 1, event 10, players 101+, entrant = player+1000, set 500). Import as `from tests.factories import ...`.
 
 ## Confirmed start.gg schema facts
 <!-- Field names, enum values, IDs verified against the live API -->

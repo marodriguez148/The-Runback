@@ -381,7 +381,7 @@ Steps 05 and 09 only depend on 02, so they can be done in any order after it. Co
 
 Every step builds against these signatures. Step 02 puts the models and protocols into code; later steps implement the functions. A later step should **import and use these contracts, not read the earlier implementation**. If a step has to change a contract, it updates this section and records the change in `PROGRESS.md`.
 
-All models are Pydantic v2 `BaseModel`s and frozen where practical. All datetimes are timezone-aware UTC.
+All models are Pydantic v2 `BaseModel`s and frozen where practical. All datetimes are timezone-aware UTC. Datetime fields use `UtcDatetime` (`core/models.py`): naive values are rejected, aware values are converted to UTC.
 
 ### 18.1 Domain models (`core/models.py`)
 
@@ -425,7 +425,7 @@ class SetResult(BaseModel):
     player_a_score: int | None; player_b_score: int | None
     is_dq: bool
     display_score: str | None
-    def loser_player_id(self) -> int | None: ...
+    def loser_player_id(self) -> int | None: ...   # ValueError if winner is neither player
 
 class EventData(BaseModel):          # everything scoring needs for one event
     tournament: Tournament; event: Event
@@ -456,7 +456,7 @@ class IncludedTournament(BaseModel):
     id: int; slug: str; name: str; start_at: datetime; event_id: int
     num_entrants: int; multiplier: float; confidence: int; reasons: list[str]
 
-class Leaderboard(BaseModel):        # serializes to the §12 JSON
+class Leaderboard(BaseModel):        # serializes to the §12 JSON (period as from/to/timezone)
     schema_version: int = 1
     generated_at: datetime; series: str; period: Period
     scoring_config: dict[str, Any]
