@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 07 — `docs/steps/07-discovery.md` (09 also only needs 02)
+**Next step:** 08 — `docs/steps/08-event-selection.md` (09 also only needs 02)
 
 ## Status
 | Step | Status | Commit |
@@ -11,7 +11,7 @@
 | 04 Queries, parsing, fixtures | done | |
 | 05 Cache | done | |
 | 06 Data service | done | |
-| 07 Discovery | todo | |
+| 07 Discovery | done | |
 | 08 Event selection | todo | |
 | 09 Identity | todo | |
 | 10 Scoring | todo | |
@@ -54,6 +54,11 @@
 - step 06: `refresh=True` bypasses the caches, but each lookup key / event is fetched at most once per `DataService` instance (later calls use what that instance just stored).
 - step 06: `get_events(tid)` needs the tournament already cached (it queries by slug); `ValueError` otherwise. `league_tournaments` stores the league's events but doesn't write the `events` key (it's a partial list), so `get_events` still fetches the full list.
 - step 06: `get_event_data` fetch path: standings fetched and parsed first (team events raise `ParseError` before sets are fetched), placeholder sets skipped (`is_placeholder_set`), then `delete_event_results` → upsert players/standings/sets → `mark_event_final` if `event.state == "COMPLETED"`. The caller's tournament/event are upserted (without raw) only if not cached or different. Player `raw_json` = the standing's participant object.
+- step 07: signals (`core/discovery/signals.py`) score as follows. Owner: `t.owner_id in owner_ids` (checked on the tournament, not the source). Name regex: `re.search` (users anchor with `^`, `(?i)` for case). Keyword-only: found by search **and** no league/owner/regex signal fired. Location: compare only configured `city`/`state` fields the tournament also has (case/space-insensitive); all must match → +location, else 0 with a "location mismatch (...)" reason. Game: any event with the series' game → +game_present; events but none for the game → wrong_game; no events → 0, "no events listed".
+- step 07: ASSUMPTION: `online` has no weight of its own; a mismatch with the tournament's `is_online` costs `-weights.location`, a match adds nothing. No new config key.
+- step 07: thresholds are inclusive lower bounds (`>= auto_include` → include, `>= uncertain` → uncertain). Overrides keep the computed confidence and put their reason first: "excluded by config", "included by config", "accepted/rejected earlier (saved decision)", "accepted/rejected by user".
+- step 07: slugs in `include_slugs`/`exclude_slugs` are compared case-insensitively with or without the `tournament/` prefix. An include slug start.gg doesn't know raises `ConfigError`; one outside the period is silently dropped.
+- step 07: saved decisions apply to any candidate not listed in config slugs (they also override auto-include/exclude scores). `discover` calls `data.get_events` for every candidate (needed for the game signal), including config-excluded ones. A prompter answer other than accept/reject/skip raises `ValueError`.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -67,6 +72,8 @@
 - step 05: `Repository` details (SPEC §18.3 updated): every upsert is `(models: Sequence, raw: Sequence[dict] | None = None)` (raw was required for tournaments in the spec; now optional everywhere, length must match → `ValueError`); `get_players(ids: Iterable[int]) -> dict[int, Player]` (missing IDs omitted); keyword-only `clock: Callable[[], datetime]` (aware UTC) for search-cache tests; `close()` / context manager; `info()` → `{"path", "size_bytes", "counts": {table: rows}}`. New `core/storage/db.py`: `MEMORY`, `default_db_path(cache_dir=None)`, `connect`, `transaction`, `migrate`, `schema_version`, `MIGRATIONS` (append-only list of statement lists). New `errors.CacheError(RunbackError)` (db schema newer than code).
 
 - step 06: `DataService.__init__` gains keyword-only `search_ttl: timedelta = DEFAULT_SEARCH_TTL` and `page_sizes: PageSizes | None = None` (`fetch.PageSizes(standings, sets, tournaments, league_events)`, defaults from `queries`); `progress` defaults to a shared `NullProgress`. `fetch.COMPLETED = "COMPLETED"`. New `parse.is_placeholder_set(raw) -> bool` and `Repository.delete_event_results(event_id)` (drops standings, entrants, sets and the final flag). Test helpers live in `tests/test_fetch.py` (`Router` serves several fixtures at once by slug/eventId; `RecordingProgress`).
+
+- step 07 (addition, no signature change): `core/discovery/signals.py` with one function per signal returning `Signal = tuple[int, str | None]` and source constants `SOURCE_SEARCH/OWNER/LEAGUE/INCLUDE` (`"search"`, `"owner"`, `"league"`, `"include"`). `discover` raises `ConfigError` for an unknown include slug. Test helper: `tests/test_discovery.py::FakeData` (stub `DataService`, records calls).
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
@@ -96,4 +103,5 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - step 05: step 12 must map `CacheError` to an exit code (suggest 1) and use `default_db_path(--cache-dir)`.
 - step 06: cached `EventData.players` carry each player's latest-fetched tag (the `players` table is global), while a fresh fetch carries the tag used at that event. If step 09's `display_tag` needs per-event tags for cached events, re-read them from `standings.raw_json` (`entrant.participants[0].gamerTag`/`prefix`).
 - step 06: the search TTL isn't in the config file yet; step 12 could add a key and pass `search_ttl`.
+- step 07: `DiscoveryResult` has no "include slug not found" or per-candidate source list; the CLI (step 12) shows `Candidate.reasons` only. Prompted candidates lack event/entrant counts in `Candidate`; step 12's prompt may want to look them up (SPEC §5.4 asks for entrants).
 - Config error line numbers come from a best-effort TOML line scan (`_key_lines`); missing keys point at their table header.

@@ -594,7 +594,9 @@ def score_candidate(t: Tournament, events: list[Event], series: SeriesConfig,
                     weights: DiscoveryConfig, sources: set[str]) -> Candidate
 def discover(series_name: str, series: SeriesConfig, cfg: DiscoveryConfig, period: Period,
              data: DataService, repo: Repository, prompter: Prompter | None) -> DiscoveryResult
-             # prompter None => --no-input behaviour
+             # prompter None => --no-input behaviour; ConfigError if an include slug isn't on start.gg
+# core/discovery/signals.py: one function per §5.1 signal -> Signal = tuple[int, str | None]
+#   (points, human-readable reason or None); SOURCE_SEARCH/OWNER/LEAGUE/INCLUDE name the sources
 
 # core/discovery/events.py
 def eligible_events(events: list[Event], series: SeriesConfig) -> list[Event]
