@@ -1,0 +1,13 @@
+{
+  "source": "hand-written",
+  "tournament_slug": "tournament/anon-weekly-2",
+  "events": [
+    {
+      "id": 2201,
+      "standings_pages": 1,
+      "sets_pages": 1,
+      "standings_per_page": 100,
+      "sets_per_page": 40
+    }
+  ]
+}

@@ -1,10 +1,17 @@
 """Test doubles shared across test modules."""
 
+import json
+import re
 from collections import deque
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any, Literal
 
+import httpx
+
 from runback.core.models import Candidate, Event, Player, Tournament
+
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 CandidateAnswer = Literal["accept", "reject", "skip"]
 
@@ -69,3 +76,85 @@ class FakeClock:
     def sleep(self, seconds: float) -> None:
         self.sleeps.append(seconds)
         self.now += seconds
+
+
+def load_fixture(name: str, filename: str) -> dict[str, Any]:
+    """One recorded response body (or meta.json) from tests/fixtures/<name>/."""
+    data: dict[str, Any] = json.loads((FIXTURES_DIR / name / filename).read_text("utf-8"))
+    return data
+
+
+def fixture_nodes(name: str, prefix: str) -> list[dict[str, Any]]:
+    """Every node across the pages `<prefix>_p<N>.json` of a fixture, in page order."""
+    nodes: list[dict[str, Any]] = []
+    page = 1
+    while (FIXTURES_DIR / name / f"{prefix}_p{page}.json").exists():
+        body = load_fixture(name, f"{prefix}_p{page}.json")
+        connection: Any = body["data"]
+        while "nodes" not in connection:  # walk down to the paginated object
+            (connection,) = (v for v in connection.values() if isinstance(v, dict))
+        nodes.extend(connection["nodes"])
+        page += 1
+    return nodes
+
+
+_OPERATION = re.compile(r"\bquery\s+(\w+)")
+
+
+class FixtureServer:
+    """respx side effect that answers start.gg queries from tests/fixtures/<name>/.
+
+    Dispatches on the query's operation name and variables (see `queries.py` and
+    `scripts/record_fixtures.py` for the file layout). A request with no matching file gets
+    a GraphQL error, so a test asking for the wrong thing fails loudly. Paginated requests
+    must use the page size the fixture was recorded with, or the pages wouldn't line up.
+    """
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.meta = load_fixture(name, "meta.json")
+        self.requests: list[tuple[str, dict[str, Any]]] = []  # (operation, variables)
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        match = _OPERATION.search(payload["query"])
+        if match is None:
+            raise AssertionError("FixtureServer got a query with no operation name")
+        operation, variables = match.group(1), payload.get("variables") or {}
+        self.requests.append((operation, variables))
+        filename = self._filename(operation, variables)
+        path = FIXTURES_DIR / self.name / filename
+        if not path.exists():
+            error = {"message": f"no fixture {self.name}/{filename}"}
+            return httpx.Response(200, json={"errors": [error]})
+        return httpx.Response(200, content=path.read_bytes())
+
+    def _filename(self, operation: str, variables: dict[str, Any]) -> str:
+        page = variables.get("page")
+        if operation == "TournamentBySlug":
+            return "tournament.json"
+        if operation in ("EventStandings", "EventSets"):
+            kind = "standings" if operation == "EventStandings" else "sets"
+            event_id = int(variables["eventId"])
+            self._check_page_size(variables, self._event_meta(event_id)[f"{kind}_per_page"])
+            return f"{kind}_{event_id}_p{page}.json"
+        if operation == "TournamentSearch":
+            self._check_page_size(variables, self.meta["per_page"])
+            return f"search_p{page}.json"
+        if operation == "LeagueEvents":
+            self._check_page_size(variables, self.meta["per_page"])
+            return f"league_events_p{page}.json"
+        raise AssertionError(f"FixtureServer doesn't know operation {operation!r}")
+
+    def _event_meta(self, event_id: int) -> dict[str, Any]:
+        for event in self.meta.get("events", []):
+            if event["id"] == event_id:
+                return dict(event)
+        raise AssertionError(f"fixture {self.name!r} has no event {event_id}")
+
+    def _check_page_size(self, variables: dict[str, Any], expected: int) -> None:
+        if variables.get("perPage") != expected:
+            raise AssertionError(
+                f"fixture {self.name!r} was recorded with perPage={expected}, "
+                f"request used {variables.get('perPage')}"
+            )

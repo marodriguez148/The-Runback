@@ -1,0 +1,13 @@
+{
+  "source": "hand-written",
+  "tournament_slug": "tournament/anon-monthly-1",
+  "events": [
+    {
+      "id": 2101,
+      "standings_pages": 3,
+      "sets_pages": 3,
+      "standings_per_page": 4,
+      "sets_per_page": 5
+    }
+  ]
+}

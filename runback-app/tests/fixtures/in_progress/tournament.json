@@ -1,0 +1,31 @@
+{
+  "data": {
+    "tournament": {
+      "id": 1201,
+      "slug": "tournament/anon-weekly-2",
+      "name": "Anon Weekly #2",
+      "startAt": 1796493600,
+      "endAt": 1796515200,
+      "city": null,
+      "addrState": null,
+      "isOnline": true,
+      "numAttendees": null,
+      "owner": null,
+      "events": [
+        {
+          "id": 2201,
+          "name": "Ultimate Singles",
+          "slug": "tournament/anon-weekly-2/event/ultimate-singles",
+          "state": "ACTIVE",
+          "numEntrants": 4,
+          "startAt": 1796493600,
+          "type": 1,
+          "teamRosterSize": null,
+          "videogame": {
+            "id": 1386
+          }
+        }
+      ]
+    }
+  }
+}

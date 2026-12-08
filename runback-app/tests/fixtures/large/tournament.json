@@ -1,0 +1,33 @@
+{
+  "data": {
+    "tournament": {
+      "id": 1101,
+      "slug": "tournament/anon-monthly-1",
+      "name": "Anon Monthly #1",
+      "startAt": 1775930400,
+      "endAt": 1775952000,
+      "city": "Austin",
+      "addrState": "TX",
+      "isOnline": false,
+      "numAttendees": 10,
+      "owner": {
+        "id": 9001
+      },
+      "events": [
+        {
+          "id": 2101,
+          "name": "Ultimate Singles",
+          "slug": "tournament/anon-monthly-1/event/ultimate-singles",
+          "state": "COMPLETED",
+          "numEntrants": 10,
+          "startAt": 1775930400,
+          "type": 1,
+          "teamRosterSize": null,
+          "videogame": {
+            "id": 1386
+          }
+        }
+      ]
+    }
+  }
+}

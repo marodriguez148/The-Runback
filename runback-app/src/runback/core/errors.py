@@ -31,3 +31,8 @@ class ServerError(ApiError):
 
 class NetworkError(ApiError):
     """Couldn't reach start.gg (connection failure, timeout) after retries."""
+
+
+class ParseError(ApiError):
+    """A start.gg object couldn't be turned into a model: missing fields, a bye or
+    placeholder set, or a team entrant where a single player was expected."""

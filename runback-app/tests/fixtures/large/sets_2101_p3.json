@@ -1,0 +1,111 @@
+{
+  "data": {
+    "event": {
+      "id": 2101,
+      "sets": {
+        "pageInfo": {
+          "total": 12,
+          "totalPages": 3
+        },
+        "nodes": [
+          {
+            "id": 5111,
+            "state": 3,
+            "completedAt": 1775943000,
+            "fullRoundText": "Losers Final",
+            "winnerId": 3202,
+            "displayScore": "Player3 2 - Player11 0",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3202,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4003
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 2
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3203,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4011
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 0
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 5112,
+            "state": 3,
+            "completedAt": 1775943900,
+            "fullRoundText": "Grand Final",
+            "winnerId": 3201,
+            "displayScore": "Player1 2 - Player3 1",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3201,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4001
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 2
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3202,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4003
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

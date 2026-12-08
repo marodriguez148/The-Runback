@@ -1,0 +1,95 @@
+{
+  "data": {
+    "event": {
+      "id": 2101,
+      "standings": {
+        "pageInfo": {
+          "total": 10,
+          "totalPages": 3
+        },
+        "nodes": [
+          {
+            "placement": 1,
+            "entrant": {
+              "id": 3201,
+              "participants": [
+                {
+                  "gamerTag": "Player1",
+                  "prefix": null,
+                  "player": {
+                    "id": 4001,
+                    "gamerTag": "Player1",
+                    "prefix": null
+                  },
+                  "user": {
+                    "slug": "user/anon1"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "placement": 2,
+            "entrant": {
+              "id": 3202,
+              "participants": [
+                {
+                  "gamerTag": "Player3",
+                  "prefix": null,
+                  "player": {
+                    "id": 4003,
+                    "gamerTag": "Player3",
+                    "prefix": null
+                  },
+                  "user": {
+                    "slug": "user/anon3"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "placement": 3,
+            "entrant": {
+              "id": 3203,
+              "participants": [
+                {
+                  "gamerTag": "Player11",
+                  "prefix": null,
+                  "player": {
+                    "id": 4011,
+                    "gamerTag": "Player11",
+                    "prefix": null
+                  },
+                  "user": {
+                    "slug": "user/anon11"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "placement": 4,
+            "entrant": {
+              "id": 3204,
+              "participants": [
+                {
+                  "gamerTag": "Player12",
+                  "prefix": null,
+                  "player": {
+                    "id": 4012,
+                    "gamerTag": "Player12",
+                    "prefix": null
+                  },
+                  "user": {
+                    "slug": "user/anon12"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

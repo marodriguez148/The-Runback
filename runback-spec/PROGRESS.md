@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 04 — `docs/steps/04-queries-parsing-fixtures.md` (05 and 09 also only need 02)
+**Next step:** 05 — `docs/steps/05-cache.md` (09 also only needs 02)
 
 ## Status
 | Step | Status | Commit |
@@ -8,7 +8,7 @@
 | 01 Scaffold + config | done | |
 | 02 Models + protocols | done | |
 | 03 API client | done | |
-| 04 Queries, parsing, fixtures | todo | |
+| 04 Queries, parsing, fixtures | done | |
 | 05 Cache | todo | |
 | 06 Data service | todo | |
 | 07 Discovery | todo | |
@@ -36,6 +36,13 @@
 - step 03: backoff = equal jitter in [d/2, d], d = min(60, 2·2^(attempt-1)) s → 1-2, 2-4, 4-8, 8-16 s across 5 attempts.
 - step 03: `paginate` tracks how many nodes it has yielded and derives `page`/skip from that, so halving `per_page` mid-run (even from an odd size) neither skips nor repeats nodes. It raises `ApiError` if `path` is missing/null in the response (e.g. `event: null`), and treats `totalPages: null` / `nodes: null` as empty.
 - step 03: `get_token` reads `.env` from the current directory only (no parent search, no python-dotenv dependency; small built-in parser).
+- step 04: queries written from the schema reference, then verified live (see below). **All fixtures are hand-written** (`tests/fixtures/README.md`), matching the verified shapes.
+- step 04: the token is in `Runback/.env` (repo root), not `runback-app/.env`. To use it without exposing it, run commands through a wrapper that calls `get_token(Path('../.env'), environ={})`, passes it to a subprocess as `STARTGG_TOKEN`, and replaces the token with `***` in the output. Never read or print `.env`.
+- step 04: `parse_standing` uses the participant's `gamerTag`/`prefix` (tag at that tournament), falling back to the player's; blank prefix → `None`. `user_slug` comes from `participant.user.slug` (null → guest).
+- step 04: `is_singles` = not (`teamRosterSize.maxPlayers > 1`) and `type == 1`; with neither field set it's `True` and the entrant check is the fallback (`parse_standing`/`parse_set` raise `ParseError` on entrants with ≠ 1 participant).
+- step 04: `is_dq` = `displayScore` is "DQ" (case/space-insensitive) **or** a slot game score is -1. Negative scores become `None`. Slot 0 = player A, slot 1 = player B.
+- step 04: `TournamentSearch` takes the whole `$filter: TournamentPageFilter!` as a variable (callers send only the keys they use), sorted `"startAt asc"`.
+- step 04: fixture recorder anonymizes user slugs to `user/anon<N>` instead of dropping them, so linked vs guest is preserved.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -44,15 +51,30 @@
 
 - step 02 (addition): `UtcDatetime` type alias in `core/models.py`. Test helpers: `tests/helpers.py::ScriptedPrompter(candidates=, events=, players=)` (per-method answer queues, `.calls`, `.unused()`, raises `AssertionError` when out of answers); `tests/factories.py`: `make_tournament/make_event/make_player/make_players(n, start_id=101)/make_standing/make_set/make_event_data` (fixed default IDs: tournament 1, event 10, players 101+, entrant = player+1000, set 500). Import as `from tests.factories import ...`.
 
+- step 04 (addition): `errors.ParseError(ApiError)` (raw object can't become a model; exit 3). `core/api/parse.py` also exports `is_singles_event(raw) -> bool`, `entrant_player_ids(entrant) -> list[int]`, `SINGLES_EVENT_TYPE = 1`. Parsers take `dict[str, Any]`. `core/api/queries.py`: `TOURNAMENT_SEARCH` (vars `filter`), `TOURNAMENT_BY_SLUG` (`slug`), `LEAGUE_EVENTS` (`slug`), `EVENT_STANDINGS` / `EVENT_SETS` (`eventId`), each paginated one with a `*_PATH` for `paginate`, and default page sizes `STANDINGS_PER_PAGE=100`, `SETS_PER_PAGE=40`, `TOURNAMENTS_PER_PAGE=50`, `LEAGUE_EVENTS_PER_PAGE=50`.
+
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
 ## Confirmed start.gg schema facts
 <!-- Field names, enum values, IDs verified against the live API -->
+Verified live on 2026-12-08 (step 04: schema introspection of every type/field the queries use, plus `uv run pytest -m live` and a probe over 25 past Ultimate "weekly" tournaments):
+- All fields in `queries.py` exist: `Tournament id slug name startAt endAt city addrState isOnline numAttendees owner{id} events`; `Event id name slug state numEntrants startAt type teamRosterSize{minPlayers maxPlayers} videogame{id} standings sets`; `Participant gamerTag prefix player user`; `User slug`; `Standing placement entrant stats{score{value}}`; `Set id state completedAt fullRoundText winnerId displayScore slots{entrant standing}`; `League id events(query: LeagueEventsQuery)`; `TournamentPageFilter name ownerId afterDate beforeDate videogameIds past`. All five queries run without GraphQL errors (`LeagueEvents` only checked with a nonexistent slug → `league: null`).
+- `currentUser { id }` works with an API token.
+- `Event.type`: singles = 1 (`teamRosterSize` null); doubles/teams = 5 with `teamRosterSize.maxPlayers` 2. 45 singles / 8 type-5 events seen, no exceptions.
+- `ActivityState` values seen: `CREATED`, `ACTIVE`, `COMPLETED` (docs also list `QUEUED CALLED READY INVALID`).
+- DQ: 25 of 344 sets; every one had both `displayScore == "DQ"` and the DQ'd slot's score `-1`. No other negative scores.
+- `Set.state` is 3 for completed sets. `event.sets` on COMPLETED events returned no byes/placeholder slots and no preview IDs; every singles entrant had exactly 1 participant.
+- Timestamps are Unix seconds. IDs come back as ints.
+- Not yet seen live: preview sets (`preview_...` IDs) in unstarted/active events, and a populated league.
 
 ## Known gaps / notes for later
 - `resolve_period` doesn't record whether the default (year-to-date) period was used; the CLI (step 12) must say so in output (SPEC §7) by checking that no period flags were passed.
 - `runback init` is the only command; global flags (`--config`, `-v`, `-q`) and exit-code mapping come in step 12. `init` exits 1 when the file exists without `--force`.
-- step 03: the live smoke test (`uv run pytest -m live`, query `currentUser { id }`) hasn't been run yet: no `STARTGG_TOKEN` in the env and `get_token` only looks at `.env` in the cwd (`runback-app/`). `currentUser` with an API token is unverified.
+- step 03: the live smoke test now passes (run in step 04 via the token wrapper above).
 - step 03: the client doesn't log retries; step 12's `-v` may want a hook (e.g. an optional callback) to report them.
 - Aliases are only type-checked (int keys, list of ints); duplicate/self-referencing alias validation is left to identity (step 09).
+- step 04: fixtures are still hand-written; recording real ones (`scripts/record_fixtures.py`) is optional. `LeagueEvents` hasn't been run against a real league.
+- step 04: `parse_set` raises `ParseError` for preview sets (non-numeric ID), byes/placeholders (≠ 2 slot entrants) and team entrants. The data service (step 06) must skip/handle those rather than crash; unfinished events can contain preview sets.
+- step 04: the singles fallback (every entrant has one participant) is not applied by `parse_event`; step 08 can use `parse.entrant_player_ids(entrant)` on standings.
+- step 04: test helpers: `tests/helpers.py::FIXTURES_DIR`, `load_fixture(name, file)`, `fixture_nodes(name, prefix)`, `FixtureServer(name)` (respx side effect; `.requests` records `(operation, variables)`).
 - Config error line numbers come from a best-effort TOML line scan (`_key_lines`); missing keys point at their table header.

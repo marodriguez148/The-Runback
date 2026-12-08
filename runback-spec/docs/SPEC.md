@@ -498,6 +498,7 @@ def write_template(path: Path) -> None
 class RunbackError(Exception); class ConfigError(RunbackError); class AuthError(RunbackError)
 class ApiError(RunbackError); class RateLimitError(ApiError); class ComplexityError(ApiError)
 class ServerError(ApiError); class NetworkError(ApiError)          # 5xx / no response, after retries
+class ParseError(ApiError)                                          # raw object can't become a model
 
 # core/api/auth.py
 def get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str  # env, then ./.env; raises AuthError
@@ -521,11 +522,18 @@ class StartGGClient:
     def paginate(self, query: str, variables: dict[str, Any], path: str,
                  per_page: int) -> Iterator[dict[str, Any]]                     # yields nodes; halves per_page on ComplexityError
 
-# core/api/parse.py
+# core/api/queries.py
+TOURNAMENT_SEARCH (vars: filter: TournamentPageFilter), TOURNAMENT_BY_SLUG (slug), LEAGUE_EVENTS (slug),
+EVENT_STANDINGS (eventId), EVENT_SETS (eventId); paginated ones have a *_PATH for paginate();
+STANDINGS_PER_PAGE = 100, SETS_PER_PAGE = 40, TOURNAMENTS_PER_PAGE = 50, LEAGUE_EVENTS_PER_PAGE = 50
+
+# core/api/parse.py  (all raise ParseError on data they can't represent)
 def parse_tournament(raw: dict) -> Tournament
 def parse_event(raw: dict, tournament_id: int) -> Event
-def parse_standing(raw: dict, event_id: int) -> tuple[Standing, Player]
-def parse_set(raw: dict, event_id: int) -> SetResult
+def parse_standing(raw: dict, event_id: int) -> tuple[Standing, Player]   # ParseError if entrant has != 1 participant
+def parse_set(raw: dict, event_id: int) -> SetResult                      # ParseError for preview/bye/team sets
+def is_singles_event(raw: dict) -> bool
+def entrant_player_ids(entrant: dict) -> list[int]
 
 # core/storage/repo.py
 class Repository:

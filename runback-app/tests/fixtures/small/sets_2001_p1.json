@@ -1,0 +1,303 @@
+{
+  "data": {
+    "event": {
+      "id": 2001,
+      "sets": {
+        "pageInfo": {
+          "total": 6,
+          "totalPages": 1
+        },
+        "nodes": [
+          {
+            "id": 5001,
+            "state": 3,
+            "completedAt": 1772910000,
+            "fullRoundText": "Winners Semi-Final",
+            "winnerId": 3001,
+            "displayScore": "Player1 2 - Player4 0",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3001,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4001
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 2
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3004,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4004
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 0
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 5002,
+            "state": 3,
+            "completedAt": 1772910600,
+            "fullRoundText": "Winners Semi-Final",
+            "winnerId": 3002,
+            "displayScore": "Player2 2 - Player3 1",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3002,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4002
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 2
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3003,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4003
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 5003,
+            "state": 3,
+            "completedAt": 1772911200,
+            "fullRoundText": "Winners Final",
+            "winnerId": 3001,
+            "displayScore": "Player1 2 - Player2 1",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3001,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4001
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 2
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3002,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4002
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 5004,
+            "state": 3,
+            "completedAt": 1772911300,
+            "fullRoundText": "Losers Round 1",
+            "winnerId": 3003,
+            "displayScore": "DQ",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3003,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4003
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3004,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4004
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": -1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 5005,
+            "state": 3,
+            "completedAt": 1772911800,
+            "fullRoundText": "Losers Final",
+            "winnerId": 3002,
+            "displayScore": "Player2 2 - Player3 0",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3002,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4002
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 2
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3003,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4003
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 0
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 5006,
+            "state": 3,
+            "completedAt": 1772912400,
+            "fullRoundText": "Grand Final",
+            "winnerId": 3001,
+            "displayScore": "Player1 3 - Player2 1",
+            "slots": [
+              {
+                "entrant": {
+                  "id": 3001,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4001
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 3
+                    }
+                  }
+                }
+              },
+              {
+                "entrant": {
+                  "id": 3002,
+                  "participants": [
+                    {
+                      "player": {
+                        "id": 4002
+                      }
+                    }
+                  ]
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

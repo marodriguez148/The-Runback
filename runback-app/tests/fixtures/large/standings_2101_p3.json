@@ -1,0 +1,55 @@
+{
+  "data": {
+    "event": {
+      "id": 2101,
+      "standings": {
+        "pageInfo": {
+          "total": 10,
+          "totalPages": 3
+        },
+        "nodes": [
+          {
+            "placement": 9,
+            "entrant": {
+              "id": 3209,
+              "participants": [
+                {
+                  "gamerTag": "Player17",
+                  "prefix": null,
+                  "player": {
+                    "id": 4017,
+                    "gamerTag": "Player17",
+                    "prefix": null
+                  },
+                  "user": {
+                    "slug": "user/anon17"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "placement": 10,
+            "entrant": {
+              "id": 3210,
+              "participants": [
+                {
+                  "gamerTag": "Player18",
+                  "prefix": null,
+                  "player": {
+                    "id": 4018,
+                    "gamerTag": "Player18",
+                    "prefix": null
+                  },
+                  "user": {
+                    "slug": "user/anon18"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

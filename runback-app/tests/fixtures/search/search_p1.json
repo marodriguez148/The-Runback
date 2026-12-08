@@ -1,0 +1,40 @@
+{
+  "data": {
+    "tournaments": {
+      "pageInfo": {
+        "total": 3,
+        "totalPages": 2
+      },
+      "nodes": [
+        {
+          "id": 1001,
+          "slug": "tournament/anon-weekly-1",
+          "name": "Anon Weekly #1",
+          "startAt": 1772906400,
+          "endAt": 1772928000,
+          "city": "Austin",
+          "addrState": "TX",
+          "isOnline": false,
+          "numAttendees": 6,
+          "owner": {
+            "id": 9001
+          }
+        },
+        {
+          "id": 1101,
+          "slug": "tournament/anon-monthly-1",
+          "name": "Anon Monthly #1",
+          "startAt": 1775930400,
+          "endAt": 1775952000,
+          "city": "Austin",
+          "addrState": "TX",
+          "isOnline": false,
+          "numAttendees": 10,
+          "owner": {
+            "id": 9001
+          }
+        }
+      ]
+    }
+  }
+}
