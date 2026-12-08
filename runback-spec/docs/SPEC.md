@@ -465,7 +465,7 @@ class Leaderboard(BaseModel):        # serializes to the §12 JSON (period as fr
     standings: list[LeaderboardRow]
 ```
 
-Config models (`core/config.py`): `AppConfig`, `SeriesConfig`, `DiscoveryConfig`, `ScoringConfig`, `ApiConfig`, mirroring §10. `AppConfig.aliases: dict[int, list[int]]`. Helpers: `SeriesConfig.seasons: dict[str, SeasonConfig]` (`SeasonConfig.from_` / `.to`, TOML key `from`), `SeriesConfig.expected_location: Location | None` (`city`, `state`), `DiscoveryConfig.weights: DiscoveryWeights`, `ScoringConfig.points: dict[int, float]`. Empty `name_regex` / `event_name_exclude` become `None`.
+Config models (`core/config.py`): `AppConfig`, `SeriesConfig`, `DiscoveryConfig`, `ScoringConfig`, `ApiConfig`, mirroring §10. `AppConfig.aliases: dict[int, list[int]]`. Helpers: `SeriesConfig.seasons: dict[str, SeasonConfig]` (`SeasonConfig.from_` / `.to`, TOML key `from`), `SeriesConfig.expected_location: Location | None` (`city`, `state`), `DiscoveryConfig.weights: DiscoveryWeights`, `ScoringConfig.points: dict[int, float]`. `SeriesConfig.event_name_include` / `event_name_exclude` (optional regexes, §6). Empty `name_regex` / `event_name_include` / `event_name_exclude` become `None`.
 
 ### 18.2 Protocols (`core/progress.py`)
 
@@ -601,7 +601,14 @@ def discover(series_name: str, series: SeriesConfig, cfg: DiscoveryConfig, perio
 # core/discovery/events.py
 def eligible_events(events: list[Event], series: SeriesConfig) -> list[Event]
 def select_event(series_name: str, t: Tournament, events: list[Event], series: SeriesConfig,
-                 repo: Repository, prompter: Prompter | None) -> Event | None
+                 repo: Repository, prompter: Prompter | None) -> EventSelection
+class EventSelection(BaseModel):   # frozen; event is set exactly when status == "selected"
+    status: Literal["selected", "skipped", "needs_review"]
+    event: Event | None; reason: str | None
+# skipped = nothing eligible (reason: NO_GAME_EVENT / NO_SINGLES_EVENT / NO_NAME_MATCH /
+#   NO_COMPLETED_EVENT + " (not completed: <name> (<state>), ...)");
+# needs_review = several eligible, no saved choice, and prompter None (MULTIPLE_EVENTS)
+#   or the prompter returned None (MULTIPLE_EVENTS_SKIPPED)
 
 # core/identity.py
 class IdentityResolver:

@@ -91,10 +91,11 @@ class SeriesConfig(_Strict):
     exclude_slugs: list[str] = Field(default_factory=list)
     expected_location: Location | None = None
     online: bool | None = None
+    event_name_include: str | None = None
     event_name_exclude: str | None = None
     seasons: dict[str, SeasonConfig] = Field(default_factory=dict)
 
-    @field_validator("name_regex", "event_name_exclude")
+    @field_validator("name_regex", "event_name_include", "event_name_exclude")
     @classmethod
     def _valid_regex(cls, value: str | None) -> str | None:
         return _check_regex(value)

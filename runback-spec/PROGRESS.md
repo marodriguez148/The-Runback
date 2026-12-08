@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 08 — `docs/steps/08-event-selection.md` (09 also only needs 02)
+**Next step:** 09 — `docs/steps/09-identity.md`
 
 ## Status
 | Step | Status | Commit |
@@ -12,7 +12,7 @@
 | 05 Cache | done | |
 | 06 Data service | done | |
 | 07 Discovery | done | |
-| 08 Event selection | todo | |
+| 08 Event selection | done | |
 | 09 Identity | todo | |
 | 10 Scoring | todo | |
 | 11 Service + exports | todo | |
@@ -59,6 +59,10 @@
 - step 07: thresholds are inclusive lower bounds (`>= auto_include` → include, `>= uncertain` → uncertain). Overrides keep the computed confidence and put their reason first: "excluded by config", "included by config", "accepted/rejected earlier (saved decision)", "accepted/rejected by user".
 - step 07: slugs in `include_slugs`/`exclude_slugs` are compared case-insensitively with or without the `tournament/` prefix. An include slug start.gg doesn't know raises `ConfigError`; one outside the period is silently dropped.
 - step 07: saved decisions apply to any candidate not listed in config slugs (they also override auto-include/exclude scores). `discover` calls `data.get_events` for every candidate (needed for the game signal), including config-excluded ones. A prompter answer other than accept/reject/skip raises `ValueError`.
+- step 08: added `SeriesConfig.event_name_include` (§6 lists it but step 01 only had `event_name_exclude`); same validation, not in the `init` template. Both filters use `re.search` with `re.IGNORECASE`; include must match, exclude must not.
+- step 08: `select_event` returns `EventSelection` (see contract changes). Filter order for the skip reason: game → singles → name filters → COMPLETED; the first filter that leaves nothing names the reason. Unfinished events are listed in the reason with their state.
+- step 08: a saved event choice that's no longer eligible is ignored (prompt again, or needs review). A user skip (`choose_event` → `None`) saves nothing. A `choose_event` answer outside the eligible list raises `ValueError`.
+- step 08: the §6 singles fallback (every entrant has one participant) isn't applied here: `select_event` only sees `Event`s. `parse_event` already treats events with no `type`/`teamRosterSize` as singles, and `parse_standing` raises `ParseError` on multi-participant entrants, so a mislabelled team event fails at fetch time.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -74,6 +78,8 @@
 - step 06: `DataService.__init__` gains keyword-only `search_ttl: timedelta = DEFAULT_SEARCH_TTL` and `page_sizes: PageSizes | None = None` (`fetch.PageSizes(standings, sets, tournaments, league_events)`, defaults from `queries`); `progress` defaults to a shared `NullProgress`. `fetch.COMPLETED = "COMPLETED"`. New `parse.is_placeholder_set(raw) -> bool` and `Repository.delete_event_results(event_id)` (drops standings, entrants, sets and the final flag). Test helpers live in `tests/test_fetch.py` (`Router` serves several fixtures at once by slug/eventId; `RecordingProgress`).
 
 - step 07 (addition, no signature change): `core/discovery/signals.py` with one function per signal returning `Signal = tuple[int, str | None]` and source constants `SOURCE_SEARCH/OWNER/LEAGUE/INCLUDE` (`"search"`, `"owner"`, `"league"`, `"include"`). `discover` raises `ConfigError` for an unknown include slug. Test helper: `tests/test_discovery.py::FakeData` (stub `DataService`, records calls).
+
+- step 08: `select_event(...) -> EventSelection` (was `Event | None`). `core/discovery/events.py::EventSelection(status: "selected"|"skipped"|"needs_review", event: Event | None, reason: str | None)`, frozen, `event` set exactly when selected. Reason constants `NO_GAME_EVENT`, `NO_SINGLES_EVENT`, `NO_NAME_MATCH`, `NO_COMPLETED_EVENT`, `MULTIPLE_EVENTS`, `MULTIPLE_EVENTS_SKIPPED`. Step 11 should report "skipped" tournaments as skipped (with reason) and "needs_review" ones under needs review.
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
