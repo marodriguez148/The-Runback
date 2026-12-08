@@ -1,11 +1,13 @@
 """GraphQL transport for start.gg: auth, rate limiting, retries and pagination (SPEC §4)."""
 
 import random
+import re
 import time
 from collections.abc import Callable, Iterator
 from typing import Any, Protocol, Self
 
 import httpx
+from loguru import logger
 
 from runback.core.api.ratelimit import TokenBucket
 from runback.core.errors import (
@@ -25,6 +27,8 @@ BACKOFF_CAP_SECONDS = 60.0
 
 # Errors worth trying again: they're about load or connectivity, not the query itself.
 _RETRYABLE = (RateLimitError, ServerError, NetworkError)
+
+_OPERATION_NAME = re.compile(r"\b(?:query|mutation)\s+(\w+)")
 
 
 class Transport(Protocol):
@@ -113,15 +117,27 @@ class StartGGClient:
     def execute(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         """Run one query and return its `data` object."""
         payload = {"query": query, "variables": variables}
+        operation = _operation_name(query)
         for attempt in range(1, self._max_attempts + 1):
             self._limiter.acquire()
+            # Variables are IDs, slugs and filters; the token lives in the transport's headers.
+            logger.debug("start.gg {} {} (attempt {})", operation, variables, attempt)
             try:
                 status, body = self._transport.post(payload)
                 return _data_or_raise(status, body)
             except _RETRYABLE as exc:
                 if attempt == self._max_attempts:
                     raise type(exc)(f"{exc} (gave up after {attempt} attempts)") from exc
-                self._sleep(self._backoff(attempt))
+                delay = self._backoff(attempt)
+                logger.info(
+                    "start.gg {} failed ({}); retrying in {:.1f}s (attempt {}/{})",
+                    operation,
+                    exc,
+                    delay,
+                    attempt + 1,
+                    self._max_attempts,
+                )
+                self._sleep(delay)
         raise AssertionError("unreachable: the retry loop always returns or raises")
 
     def paginate(
@@ -146,6 +162,7 @@ class StartGGClient:
                 if per_page == 1:
                     raise
                 per_page //= 2
+                logger.info("start.gg query too complex; page size cut to {}", per_page)
                 continue
 
             connection = _dig(data, path)
@@ -162,6 +179,12 @@ class StartGGClient:
         """Exponential backoff with "equal jitter": a random delay in [d/2, d]."""
         delay = min(BACKOFF_CAP_SECONDS, BACKOFF_BASE_SECONDS * 2.0 ** (attempt - 1))
         return delay / 2 + self._rng.random() * delay / 2
+
+
+def _operation_name(query: str) -> str:
+    """The query's GraphQL operation name (e.g. `EventSets`), for logs."""
+    match = _OPERATION_NAME.search(query)
+    return match.group(1) if match else "query"
 
 
 def _data_or_raise(status: int, body: dict[str, Any]) -> dict[str, Any]:

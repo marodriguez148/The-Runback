@@ -10,6 +10,17 @@ def test_reads_token_from_environment(tmp_path: Path) -> None:
     assert get_token(tmp_path / ".env", {"STARTGG_TOKEN": "  abc123 \n"}) == "abc123"
 
 
+def test_token_source_is_logged_but_not_the_token(tmp_path: Path, logs: list[str]) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("STARTGG_TOKEN=from-file\n", encoding="utf-8")
+    get_token(env_file, {"STARTGG_TOKEN": "from-env"})
+    get_token(env_file, {})
+    assert logs == [
+        "DEBUG Using the start.gg token from the STARTGG_TOKEN environment variable",
+        f"DEBUG Using the start.gg token from {env_file}",
+    ]
+
+
 def test_environment_wins_over_env_file(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text("STARTGG_TOKEN=from-file\n", encoding="utf-8")

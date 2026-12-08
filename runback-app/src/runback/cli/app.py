@@ -5,15 +5,20 @@ from typing import Annotated
 
 import typer
 
+from runback.cli.log import setup_logging
 from runback.core.config import write_template
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
 
 @app.callback()
-def main() -> None:
+def main(
+    verbose: Annotated[
+        bool, typer.Option("--verbose", "-v", help="Log details (API calls, cache) to stderr.")
+    ] = False,
+) -> None:
     """Points leaderboard for a start.gg tournament series."""
-    # Keeps Typer in multi-command mode while `init` is the only command.
+    setup_logging(verbose)
 
 
 @app.command()

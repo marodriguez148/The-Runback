@@ -340,6 +340,15 @@ def test_excluded_by_config_goes_to_excluded(repo: Repository) -> None:
     assert result.excluded[0].reasons[0] == "excluded by config"
 
 
+def test_each_decision_is_logged_with_its_reasons(repo: Repository, logs: list[str]) -> None:
+    s = series(owner_ids=[OWNER], exclude_slugs=["weekly-1"])
+    run(s, FakeData(owners={OWNER: [tournament(1)]}), repo)
+    assert logs == [
+        "DEBUG weekly tournament/weekly-1: exclude (confidence 55; excluded by config; "
+        f"owner match (id {OWNER}); has an event for game {GAME})"
+    ]
+
+
 # --- discover: uncertain candidates and saved decisions --------------------------------
 
 # Owner match + game present = 55: uncertain with the default thresholds.

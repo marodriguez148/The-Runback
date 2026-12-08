@@ -17,6 +17,8 @@ from datetime import datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from loguru import logger
+
 from runback.core.api import queries
 from runback.core.api.client import StartGGClient
 from runback.core.api.parse import (
@@ -205,7 +207,9 @@ class DataService:
         """
         use_cache = not self._refresh or event.id in self._fetched_events
         if use_cache and self._repo.is_event_final(event.id):
+            logger.debug("Event {} ({}): final, served from the cache", event.id, event.name)
             return self._cached_event_data(tournament, event)
+        logger.debug("Event {} ({}, {}): fetching from start.gg", event.id, event.name, event.state)
         return self._fetch_event_data(tournament, event)
 
     def _cached_event_data(self, tournament: Tournament, event: Event) -> EventData:
@@ -249,17 +253,20 @@ class DataService:
             players[player.id] = player
             raw_players[player.id] = raw["entrant"]["participants"][0]
 
-        raw_sets = [
-            raw
-            for raw in self._track(
+        all_raw_sets = list(
+            self._track(
                 f"{label}: sets",
                 self._client.paginate(
                     queries.EVENT_SETS, variables, queries.EVENT_SETS_PATH, self._pages.sets
                 ),
             )
-            # Preview sets and byes aren't matches; unstarted/active brackets have them.
-            if not is_placeholder_set(raw)
-        ]
+        )
+        # Preview sets and byes aren't matches; unstarted/active brackets have them.
+        raw_sets = [raw for raw in all_raw_sets if not is_placeholder_set(raw)]
+        if len(raw_sets) < len(all_raw_sets):
+            logger.debug(
+                "Event {}: skipped {} placeholder sets", event.id, len(all_raw_sets) - len(raw_sets)
+            )
         sets = [parse_set(raw, event.id) for raw in raw_sets]
 
         self._ensure_cached(tournament, event)
@@ -270,6 +277,13 @@ class DataService:
         if event.state == COMPLETED:
             self._repo.mark_event_final(event.id)
         self._fetched_events.add(event.id)
+        logger.debug(
+            "Event {}: stored {} standings and {} sets{}",
+            event.id,
+            len(standings),
+            len(sets),
+            " (final)" if event.state == COMPLETED else "",
+        )
 
         # Set players normally all have standings; fall back to the cache for any that don't.
         missing = {i for s in sets for i in (s.player_a_id, s.player_b_id)} - players.keys()
@@ -312,8 +326,11 @@ class DataService:
     def _cached_ids(self, key: str) -> list[int] | None:
         """IDs stored under `key`, unless expired or bypassed by `refresh`."""
         if self._refresh and key not in self._fetched_keys:
+            logger.debug("Lookup cache bypassed (refresh): {}", key)
             return None
-        return self._repo.get_search_cache(key, self._search_ttl)
+        ids = self._repo.get_search_cache(key, self._search_ttl)
+        logger.debug("Lookup cache {}: {}", "miss" if ids is None else "hit", key)
+        return ids
 
     def _cached_tournaments(self, key: str) -> list[Tournament] | None:
         """The tournaments stored under `key`, or None to fetch (also if any is missing,
@@ -323,6 +340,7 @@ class DataService:
             return None
         tournaments = [self._repo.get_tournament(i) for i in ids]
         if any(t is None for t in tournaments):
+            logger.debug("Lookup cache hit has tournaments no longer cached; refetching: {}", key)
             return None
         return [t for t in tournaments if t is not None]
 

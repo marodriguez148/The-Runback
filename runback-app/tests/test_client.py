@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from loguru import logger
 
 from runback.core.api.client import ENDPOINT, HttpxTransport, StartGGClient
 from runback.core.errors import (
@@ -158,6 +159,32 @@ def test_rate_limit_is_retried_then_succeeds(
     assert 1.0 <= clock.sleeps[0] <= 2.0  # first backoff: 2 s with equal jitter
 
 
+def test_requests_and_retries_are_logged(
+    respx_mock: respx.MockRouter,
+    make_client: Callable[..., StartGGClient],
+    clock: FakeClock,
+    logs: list[str],
+) -> None:
+    respx_mock.post(ENDPOINT).mock(
+        side_effect=[httpx.Response(200, json=RATE_LIMITED), ok({"thing": None})]
+    )
+    make_client().execute(QUERY, {"id": 7})
+    assert logs[0] == "DEBUG start.gg Q {'id': 7} (attempt 1)"
+    assert logs[1].startswith("INFO start.gg Q failed (start.gg rate limit exceeded")
+    assert logs[1].endswith(f"retrying in {clock.sleeps[0]:.1f}s (attempt 2/5)")
+    assert logs[2] == "DEBUG start.gg Q {'id': 7} (attempt 2)"
+
+
+def test_library_logs_nothing_unless_enabled(
+    respx_mock: respx.MockRouter, make_client: Callable[..., StartGGClient]
+) -> None:
+    seen: list[str] = []
+    logger.add(seen.append)  # a sink alone isn't enough: `runback` is disabled on import
+    respx_mock.post(ENDPOINT).mock(return_value=ok({"thing": None}))
+    make_client().execute(QUERY, {})
+    assert seen == []
+
+
 def test_rate_limit_retries_exhausted(
     respx_mock: respx.MockRouter, make_client: Callable[..., StartGGClient], clock: FakeClock
 ) -> None:
@@ -291,6 +318,15 @@ def test_complexity_error_halves_page_size(
     assert [v["page"] for v in seen[2:]] == [1, 2, 3, 4, 5]
 
 
+def test_page_size_cut_is_logged(
+    respx_mock: respx.MockRouter, make_client: Callable[..., StartGGClient], logs: list[str]
+) -> None:
+    handler, _seen = paged_server(list(range(4)), max_ok_per_page=lambda _call: 2)
+    respx_mock.post(ENDPOINT).mock(side_effect=handler)
+    list(make_client().paginate(PAGED_QUERY, {}, "event.standings", per_page=4))
+    assert "INFO start.gg query too complex; page size cut to 2" in logs
+
+
 def test_complexity_mid_run_neither_skips_nor_repeats(
     respx_mock: respx.MockRouter, make_client: Callable[..., StartGGClient]
 ) -> None:
@@ -342,6 +378,7 @@ def test_token_never_appears_in_errors_or_repr(
     respx_mock: respx.MockRouter,
     make_client: Callable[..., StartGGClient],
     response: httpx.Response | Exception,
+    logs: list[str],
 ) -> None:
     respx_mock.post(ENDPOINT).mock(side_effect=[response] * 5)
     client = make_client()
@@ -351,3 +388,5 @@ def test_token_never_appears_in_errors_or_repr(
     assert TOKEN not in repr(excinfo.value)
     assert TOKEN not in repr(client)
     assert TOKEN not in repr(HttpxTransport(TOKEN))
+    assert logs  # requests (and, for network errors, retries) were logged
+    assert not [m for m in logs if TOKEN in m]

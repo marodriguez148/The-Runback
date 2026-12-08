@@ -140,6 +140,24 @@ def test_completed_event_second_run_makes_zero_api_calls(
     assert len(cached.standings) == 4 and len(cached.sets) == 6
 
 
+def test_cache_decisions_are_logged(
+    router: Router, client: StartGGClient, repo: Repository, logs: list[str]
+) -> None:
+    first = DataService(client, repo)
+    tournament, event = load_event(first, SMALL_SLUG, 2001)
+    first.get_event_data(tournament, event)
+    second = DataService(client, repo)
+    second.get_event_data(*load_event(second, SMALL_SLUG, 2001))
+
+    events = [m for m in logs if m.startswith("DEBUG Event 2001")]
+    assert events[0].endswith("COMPLETED): fetching from start.gg")
+    assert events[1] == "DEBUG Event 2001: stored 4 standings and 6 sets (final)"
+    assert events[2].endswith("final, served from the cache")
+    lookups = [m.split(":")[0] for m in logs if m.startswith("DEBUG Lookup cache")]
+    assert lookups[0] == "DEBUG Lookup cache miss"  # first run, slug lookup
+    assert "DEBUG Lookup cache hit" in lookups  # second run
+
+
 def test_event_data_players_are_filled_in(
     router: Router, client: StartGGClient, repo: Repository
 ) -> None:

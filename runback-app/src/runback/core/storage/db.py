@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from loguru import logger
 from platformdirs import user_cache_dir
 
 from runback.core.errors import CacheError
@@ -177,6 +178,7 @@ def migrate(conn: sqlite3.Connection) -> None:
             f"({len(MIGRATIONS)}); upgrade Runback or delete the cache"
         )
     for number, statements in enumerate(MIGRATIONS[current:], start=current + 1):
+        logger.info("Applying cache migration {}", number)
         with transaction(conn):
             for statement in statements:
                 conn.execute(statement)

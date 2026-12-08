@@ -9,6 +9,8 @@ compared with the thresholds, and uncertain candidates go to the `Prompter` (or 
 from collections.abc import Iterable
 from typing import Literal
 
+from loguru import logger
+
 from runback.core.config import DiscoveryConfig, SeriesConfig
 from runback.core.discovery import signals
 from runback.core.errors import ConfigError
@@ -89,6 +91,14 @@ def discover(
                 raise ValueError(
                     f"confirm_candidate must return accept/reject/skip, got {answer!r}"
                 )
+        logger.debug(
+            "{} {}: {} (confidence {}; {})",
+            series_name,
+            t.slug,
+            candidate.status,
+            candidate.confidence,
+            "; ".join(candidate.reasons) or "no signals",
+        )
         buckets[candidate.status].append(candidate)
 
     return DiscoveryResult(
