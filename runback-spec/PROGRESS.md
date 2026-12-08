@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 09 — `docs/steps/09-identity.md`
+**Next step:** 10 — `docs/steps/10-scoring.md`
 
 ## Status
 | Step | Status | Commit |
@@ -13,7 +13,7 @@
 | 06 Data service | done | |
 | 07 Discovery | done | |
 | 08 Event selection | done | |
-| 09 Identity | todo | |
+| 09 Identity | done | |
 | 10 Scoring | todo | |
 | 11 Service + exports | todo | |
 | 12 CLI | todo | |
@@ -63,6 +63,9 @@
 - step 08: `select_event` returns `EventSelection` (see contract changes). Filter order for the skip reason: game → singles → name filters → COMPLETED; the first filter that leaves nothing names the reason. Unfinished events are listed in the reason with their state.
 - step 08: a saved event choice that's no longer eligible is ignored (prompt again, or needs review). A user skip (`choose_event` → `None`) saves nothing. A `choose_event` answer outside the eligible list raises `ValueError`.
 - step 08: the §6 singles fallback (every entrant has one participant) isn't applied here: `select_event` only sees `Event`s. `parse_event` already treats events with no `type`/`teamRosterSize` as singles, and `parse_standing` raises `ParseError` on multi-participant entrants, so a mislabelled team event fails at fetch time.
+- step 09: alias chains resolve to the root (`A=[B]`, `B=[C]` → C and B map to A). `ConfigError` for an ID under two canonicals, a self-alias, or a cycle; the same ID repeated in one list is allowed. Validation happens in `IdentityResolver.__init__`, not config loading.
+- step 09: `display_tag` uses `Player.tag` of the latest `(time, Player)` entry whose ID shares the canonical ID; ties → later list entry; no matching entry → `ValueError`.
+- step 09: tag comparison (`normalize_tag`) uses `casefold`, trim, whitespace collapse, for both `find_duplicates` and `find_players`. Both dedupe players by ID (first wins). `find_players`: ASCII-digit query → ID match only; blank query → `[]`. Duplicate groups are ordered by normalized tag; members guests first, then by ID.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -80,6 +83,8 @@
 - step 07 (addition, no signature change): `core/discovery/signals.py` with one function per signal returning `Signal = tuple[int, str | None]` and source constants `SOURCE_SEARCH/OWNER/LEAGUE/INCLUDE` (`"search"`, `"owner"`, `"league"`, `"include"`). `discover` raises `ConfigError` for an unknown include slug. Test helper: `tests/test_discovery.py::FakeData` (stub `DataService`, records calls).
 
 - step 08: `select_event(...) -> EventSelection` (was `Event | None`). `core/discovery/events.py::EventSelection(status: "selected"|"skipped"|"needs_review", event: Event | None, reason: str | None)`, frozen, `event` set exactly when selected. Reason constants `NO_GAME_EVENT`, `NO_SINGLES_EVENT`, `NO_NAME_MATCH`, `NO_COMPLETED_EVENT`, `MULTIPLE_EVENTS`, `MULTIPLE_EVENTS_SKIPPED`. Step 11 should report "skipped" tournaments as skipped (with reason) and "needs_review" ones under needs review.
+
+- step 09: `find_duplicates(players, *, resolver: IdentityResolver | None = None)`: the resolver supplies canonical IDs (without it, each ID is its own), so groups already merged by aliases drop out. New `identity.normalize_tag(tag) -> str`.
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
@@ -100,7 +105,7 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - `runback init` is the only command; global flags (`--config`, `-v`, `-q`) and exit-code mapping come in step 12. `init` exits 1 when the file exists without `--force`.
 - step 03: the live smoke test now passes (run in step 04 via the token wrapper above).
 - Logging (added outside the step plan): core logs through loguru (`from loguru import logger`); `runback/__init__.py` disables the `runback` namespace so core stays silent by default. `runback -v` (`cli/log.py::setup_logging`) enables it at DEBUG to stderr. Logged: each API request (operation + variables, never the token), retries with backoff, page-size cuts, lookup-cache hit/miss, event cache vs fetch, migrations, token source, each discovery decision. Tests: `tests/conftest.py` `logs` fixture collects `"LEVEL message"` strings; an autouse fixture resets loguru after each test. Step 12 still owns `-q` and the traceback-on-`-v` behaviour, and should check that logs don't garble rich progress bars.
-- Aliases are only type-checked (int keys, list of ints); duplicate/self-referencing alias validation is left to identity (step 09).
+- Aliases are only type-checked at config load; conflicts/cycles raise `ConfigError` when `IdentityResolver` is built (step 09). Step 11/12 should build it early so the error surfaces before any fetching.
 - step 04: fixtures are still hand-written; recording real ones (`scripts/record_fixtures.py`) is optional. `LeagueEvents` hasn't been run against a real league.
 - step 04: `parse_set` raises `ParseError` for preview sets (non-numeric ID), byes/placeholders (≠ 2 slot entrants) and team entrants. The data service (step 06) must skip/handle those rather than crash; unfinished events can contain preview sets.
 - step 04: the singles fallback (every entrant has one participant) is not applied by `parse_event`; step 08 can use `parse.entrant_player_ids(entrant)` on standings.

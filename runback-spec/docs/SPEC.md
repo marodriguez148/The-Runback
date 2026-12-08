@@ -615,8 +615,10 @@ class IdentityResolver:
     def __init__(self, aliases: dict[int, list[int]]): ...
     def canonical(self, player_id: int) -> int
     def display_tag(self, player_id: int, players_by_event: list[tuple[datetime, Player]]) -> str
-def find_duplicates(players: list[Player]) -> list[list[Player]]
+def find_duplicates(players: list[Player], *, resolver: IdentityResolver | None = None
+                    ) -> list[list[Player]]            # groups by normalize_tag; >1 canonical ID; guests first
 def find_players(query: str, players: list[Player]) -> list[Player]        # tag (case-insensitive) or numeric ID
+def normalize_tag(tag: str) -> str                                         # casefold, trim, collapse whitespace
 
 # core/scoring/points.py
 def multiplier(num_entrants: int, cfg: ScoringConfig) -> float
