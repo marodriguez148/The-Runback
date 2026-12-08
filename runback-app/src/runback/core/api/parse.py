@@ -175,6 +175,16 @@ def parse_set(raw: dict[str, Any], event_id: int) -> SetResult:
     )
 
 
+def is_placeholder_set(raw: dict[str, Any]) -> bool:
+    """True for sets that aren't real matches: preview sets (non-numeric ID, from
+    unstarted brackets) and byes/placeholders (not two entrants). `parse_set` rejects
+    these; callers skip them instead."""
+    if _optional_int(raw.get("id")) is None:
+        return True
+    slots = [s for s in raw.get("slots") or [] if isinstance(s, dict)]
+    return len(slots) != 2 or not all(isinstance(s.get("entrant"), dict) for s in slots)
+
+
 def _only_participant(entrant: dict[str, Any], what: str) -> dict[str, Any]:
     participants = [p for p in entrant.get("participants") or [] if isinstance(p, dict)]
     if len(participants) != 1:

@@ -154,6 +154,16 @@ class Repository:
 
     # --- freshness -----------------------------------------------------------------
 
+    def delete_event_results(self, event_id: int) -> None:
+        """Drop an event's standings, entrants, sets and final flag before a re-fetch.
+
+        Upserts never delete, so without this, rows from an earlier fetch of an unfinished
+        event (e.g. a dropped entrant) would survive into the final cache.
+        """
+        with db.transaction(self._conn):
+            for table in ("sets", "standings", "entrants", "fetch_log"):
+                self._conn.execute(f"DELETE FROM {table} WHERE event_id = ?", (event_id,))
+
     def is_event_final(self, event_id: int) -> bool:
         row = self._conn.execute(
             "SELECT final FROM fetch_log WHERE event_id = ?", (event_id,)

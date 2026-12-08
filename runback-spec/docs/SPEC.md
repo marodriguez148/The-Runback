@@ -535,6 +535,7 @@ def parse_standing(raw: dict, event_id: int) -> tuple[Standing, Player]   # Pars
 def parse_set(raw: dict, event_id: int) -> SetResult                      # ParseError for preview/bye/team sets
 def is_singles_event(raw: dict) -> bool
 def entrant_player_ids(entrant: dict) -> list[int]
+def is_placeholder_set(raw: dict) -> bool                                 # preview set or bye; callers skip these
 
 # core/storage/db.py
 MEMORY = ":memory:"
@@ -558,6 +559,7 @@ class Repository:                                         # also close() and con
     def upsert_sets(self, sets, raw=None); def get_sets(self, event_id: int) -> list[SetResult]   # by id
     def upsert_players(self, players, raw=None)
     def get_players(self, ids: Iterable[int]) -> dict[int, Player]          # missing IDs left out
+    def delete_event_results(self, event_id: int) -> None # standings, entrants, sets, final flag
     def is_event_final(self, event_id: int) -> bool
     def mark_event_final(self, event_id: int) -> None     # ValueError unless cached and COMPLETED
     def get_search_cache(self, key: str, max_age: timedelta) -> list[int] | None
@@ -571,15 +573,21 @@ class Repository:                                         # also close() and con
     def info(self) -> dict[str, Any]                      # {"path", "size_bytes", "counts": {table: rows}}
 
 # core/fetch.py
+DEFAULT_SEARCH_TTL = timedelta(hours=12); COMPLETED = "COMPLETED"
+@dataclass(frozen=True)
+class PageSizes: standings: int = 100; sets: int = 40; tournaments: int = 50; league_events: int = 50
 class DataService:
     def __init__(self, client: StartGGClient, repo: Repository, progress: ProgressReporter = NullProgress(),
-                 refresh: bool = False): ...
+                 refresh: bool = False, *, search_ttl: timedelta = DEFAULT_SEARCH_TTL,
+                 page_sizes: PageSizes | None = None): ...
     def search_tournaments(self, *, name: str | None = None, owner_id: int | None = None,
                            videogame_id: int | None, period: Period) -> list[Tournament]
     def league_tournaments(self, league_slug: str, period: Period) -> list[Tournament]
     def tournament_by_slug(self, slug: str) -> Tournament | None
     def get_events(self, tournament_id: int) -> list[Event]
     def get_event_data(self, tournament: Tournament, event: Event) -> EventData
+    # get_events needs the tournament already cached (ValueError otherwise). refresh=True bypasses
+    # the caches, but fetches each lookup/event at most once per DataService.
 
 # core/discovery/matcher.py
 def score_candidate(t: Tournament, events: list[Event], series: SeriesConfig,

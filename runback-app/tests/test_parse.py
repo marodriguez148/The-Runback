@@ -8,6 +8,7 @@ import pytest
 
 from runback.core.api.parse import (
     entrant_player_ids,
+    is_placeholder_set,
     is_singles_event,
     parse_event,
     parse_set,
@@ -258,6 +259,17 @@ def test_parse_set_bye_is_rejected() -> None:
     raw["slots"][1]["entrant"] = None
     with pytest.raises(ParseError, match="two entrants"):
         parse_set(raw, event_id=2001)
+
+
+def test_is_placeholder_set() -> None:
+    sets = raw_sets("in_progress", 2201)
+    bye = raw_sets("small", 2001)[5001]
+    bye["slots"][1]["entrant"] = None
+    assert is_placeholder_set(sets["preview_2201_1"])
+    assert is_placeholder_set(bye)
+    assert is_placeholder_set(sets[5201] | {"slots": sets[5201]["slots"][:1]})
+    assert not is_placeholder_set(sets[5201])
+    assert not is_placeholder_set(sets[5202])  # unfinished, but a real match
 
 
 def test_parse_set_unknown_winner() -> None:

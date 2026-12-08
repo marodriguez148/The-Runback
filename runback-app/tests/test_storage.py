@@ -289,6 +289,26 @@ def test_uncached_event_cannot_be_final(repo: Repository) -> None:
         repo.mark_event_final(10)
 
 
+def test_delete_event_results(repo: Repository) -> None:
+    seed_event(repo)
+    repo.upsert_tournaments([make_tournament(id=2, slug="tournament/other")])
+    repo.upsert_events([make_event(id=20, tournament_id=2)])
+    repo.upsert_players([make_player()])
+    for event_id in (10, 20):
+        repo.upsert_standings([make_standing(event_id=event_id, entrant_id=1000 + event_id)])
+        repo.upsert_sets([make_set(id=500 + event_id, event_id=event_id)])
+        repo.mark_event_final(event_id)
+
+    repo.delete_event_results(10)
+
+    assert repo.get_standings(10) == [] and repo.get_sets(10) == []
+    assert not repo.is_event_final(10)
+    assert len(repo.get_standings(20)) == 1 and len(repo.get_sets(20)) == 1
+    assert repo.is_event_final(20)
+    counts = repo.info()["counts"]
+    assert counts["entrants"] == 1 and counts["players"] == 1 and counts["events"] == 2
+
+
 def test_search_cache_expiry(repo: Repository, clock: Clock) -> None:
     max_age = timedelta(hours=12)
     assert repo.get_search_cache("k", max_age) is None

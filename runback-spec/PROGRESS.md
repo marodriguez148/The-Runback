@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 06 — `docs/steps/06-data-service.md` (09 also only needs 02)
+**Next step:** 07 — `docs/steps/07-discovery.md` (09 also only needs 02)
 
 ## Status
 | Step | Status | Commit |
@@ -10,7 +10,7 @@
 | 03 API client | done | |
 | 04 Queries, parsing, fixtures | done | |
 | 05 Cache | done | |
-| 06 Data service | todo | |
+| 06 Data service | done | |
 | 07 Discovery | todo | |
 | 08 Event selection | todo | |
 | 09 Identity | todo | |
@@ -49,6 +49,11 @@
 - step 05: timestamps stored as ISO-8601 UTC text, bools as 0/1; table columns are named after model fields. Search-cache entries at exactly `max_age` still count as fresh.
 - step 05: `upsert_standings` also writes the `entrants` table (id, event_id, player_id; raw = `raw_standing["entrant"]`).
 - step 05: `.gitignore` also ignores `*.db-wal` / `*.db-shm` (WAL side files).
+- step 06: tournament lookups are cached in `search_cache` under `<kind>:<sorted JSON of args>` keys: `search` (filters + period), `league` (slug + period), `slug`, `events` (tournament_id → all its event IDs). TTL `DEFAULT_SEARCH_TTL` = 12h, keyword `search_ttl` (not yet a config key). Only period-filtered IDs are stored. A hit whose tournaments/events are no longer cached (e.g. after `cache clear`) counts as a miss; "slug not found" is never cached.
+- step 06: API date filter is local midnight of `period.start` − 1 day to local midnight after `period.end` + 1 day (Unix s); the exact period is then applied with `Period.contains(start_at)`. Out-of-period tournaments aren't stored.
+- step 06: `refresh=True` bypasses the caches, but each lookup key / event is fetched at most once per `DataService` instance (later calls use what that instance just stored).
+- step 06: `get_events(tid)` needs the tournament already cached (it queries by slug); `ValueError` otherwise. `league_tournaments` stores the league's events but doesn't write the `events` key (it's a partial list), so `get_events` still fetches the full list.
+- step 06: `get_event_data` fetch path: standings fetched and parsed first (team events raise `ParseError` before sets are fetched), placeholder sets skipped (`is_placeholder_set`), then `delete_event_results` → upsert players/standings/sets → `mark_event_final` if `event.state == "COMPLETED"`. The caller's tournament/event are upserted (without raw) only if not cached or different. Player `raw_json` = the standing's participant object.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -60,6 +65,8 @@
 - step 04 (addition): `errors.ParseError(ApiError)` (raw object can't become a model; exit 3). `core/api/parse.py` also exports `is_singles_event(raw) -> bool`, `entrant_player_ids(entrant) -> list[int]`, `SINGLES_EVENT_TYPE = 1`. Parsers take `dict[str, Any]`. `core/api/queries.py`: `TOURNAMENT_SEARCH` (vars `filter`), `TOURNAMENT_BY_SLUG` (`slug`), `LEAGUE_EVENTS` (`slug`), `EVENT_STANDINGS` / `EVENT_SETS` (`eventId`), each paginated one with a `*_PATH` for `paginate`, and default page sizes `STANDINGS_PER_PAGE=100`, `SETS_PER_PAGE=40`, `TOURNAMENTS_PER_PAGE=50`, `LEAGUE_EVENTS_PER_PAGE=50`.
 
 - step 05: `Repository` details (SPEC §18.3 updated): every upsert is `(models: Sequence, raw: Sequence[dict] | None = None)` (raw was required for tournaments in the spec; now optional everywhere, length must match → `ValueError`); `get_players(ids: Iterable[int]) -> dict[int, Player]` (missing IDs omitted); keyword-only `clock: Callable[[], datetime]` (aware UTC) for search-cache tests; `close()` / context manager; `info()` → `{"path", "size_bytes", "counts": {table: rows}}`. New `core/storage/db.py`: `MEMORY`, `default_db_path(cache_dir=None)`, `connect`, `transaction`, `migrate`, `schema_version`, `MIGRATIONS` (append-only list of statement lists). New `errors.CacheError(RunbackError)` (db schema newer than code).
+
+- step 06: `DataService.__init__` gains keyword-only `search_ttl: timedelta = DEFAULT_SEARCH_TTL` and `page_sizes: PageSizes | None = None` (`fetch.PageSizes(standings, sets, tournaments, league_events)`, defaults from `queries`); `progress` defaults to a shared `NullProgress`. `fetch.COMPLETED = "COMPLETED"`. New `parse.is_placeholder_set(raw) -> bool` and `Repository.delete_event_results(event_id)` (drops standings, entrants, sets and the final flag). Test helpers live in `tests/test_fetch.py` (`Router` serves several fixtures at once by slug/eventId; `RecordingProgress`).
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
@@ -87,4 +94,6 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - step 04: test helpers: `tests/helpers.py::FIXTURES_DIR`, `load_fixture(name, file)`, `fixture_nodes(name, prefix)`, `FixtureServer(name)` (respx side effect; `.requests` records `(operation, variables)`).
 - step 05: upserts never delete stale rows, so `get_standings`/`get_sets` for a non-final event may include rows from an earlier fetch (e.g. dropped entrants). Step 06 should serve only final events from the cache and always refetch others.
 - step 05: step 12 must map `CacheError` to an exit code (suggest 1) and use `default_db_path(--cache-dir)`.
+- step 06: cached `EventData.players` carry each player's latest-fetched tag (the `players` table is global), while a fresh fetch carries the tag used at that event. If step 09's `display_tag` needs per-event tags for cached events, re-read them from `standings.raw_json` (`entrant.participants[0].gamerTag`/`prefix`).
+- step 06: the search TTL isn't in the config file yet; step 12 could add a key and pass `search_ttl`.
 - Config error line numbers come from a best-effort TOML line scan (`_key_lines`); missing keys point at their table header.
