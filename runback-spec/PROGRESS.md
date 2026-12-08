@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 10 — `docs/steps/10-scoring.md`
+**Next step:** 11 — `docs/steps/11-service-exports.md`
 
 ## Status
 | Step | Status | Commit |
@@ -14,7 +14,7 @@
 | 07 Discovery | done | |
 | 08 Event selection | done | |
 | 09 Identity | done | |
-| 10 Scoring | todo | |
+| 10 Scoring | done | |
 | 11 Service + exports | todo | |
 | 12 CLI | todo | |
 | 13 Polish | todo | |
@@ -66,6 +66,11 @@
 - step 09: alias chains resolve to the root (`A=[B]`, `B=[C]` → C and B map to A). `ConfigError` for an ID under two canonicals, a self-alias, or a cycle; the same ID repeated in one list is allowed. Validation happens in `IdentityResolver.__init__`, not config loading.
 - step 09: `display_tag` uses `Player.tag` of the latest `(time, Player)` entry whose ID shares the canonical ID; ties → later list entry; no matching entry → `ValueError`.
 - step 09: tag comparison (`normalize_tag`) uses `casefold`, trim, whitespace collapse, for both `find_duplicates` and `find_players`. Both dedupe players by ID (first wins). `find_players`: ASCII-digit query → ID match only; blank query → `[]`. Duplicate groups are ordered by normalized tag; members guests first, then by ID.
+- step 10: `base_points` for a placement not in the table uses the nearest **worse** listed placement (6 → 7's points); worse than every row → `participation_points`; placement < 1 → `ValueError`.
+- step 10: fully DQ'd = had at least one set and was DQ'd from all of them. A player is DQ'd from a DQ set unless they won it; a DQ set with no winner counts against both. Advancing through an opponent's DQ isn't being DQ'd. `num_entrants` = distinct standings players minus fully DQ'd (the API's `Event.num_entrants` is ignored).
+- step 10: W-L counts sets with a winner and `is_dq` false, by canonical ID; a set between two aliases of one player is skipped. If two aliases both placed at one event, only the better placement counts (one result, one attendance).
+- step 10: tiebreak details: no sets (`win_rate None`) compares as 0%; points compare at 9 decimals (`tiebreak.POINTS_PRECISION`) so float-sum noise still ties (stored totals stay unrounded, summed with `math.fsum`). Head-to-head applies only to a group of exactly two after steps 1-3; a three-way tie split by best placement doesn't re-apply it. Shared ranks list players by `(normalize_tag(tag), tag, player_id)`.
+- step 10: event time = `event.start_at`, falling back to `tournament.start_at`; used for `EventResult.date` (local date), result order within a row, and `display_tag`. Passing the same event twice raises `ValueError`.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -85,6 +90,8 @@
 - step 08: `select_event(...) -> EventSelection` (was `Event | None`). `core/discovery/events.py::EventSelection(status: "selected"|"skipped"|"needs_review", event: Event | None, reason: str | None)`, frozen, `event` set exactly when selected. Reason constants `NO_GAME_EVENT`, `NO_SINGLES_EVENT`, `NO_NAME_MATCH`, `NO_COMPLETED_EVENT`, `MULTIPLE_EVENTS`, `MULTIPLE_EVENTS_SKIPPED`. Step 11 should report "skipped" tournaments as skipped (with reason) and "needs_review" ones under needs review.
 
 - step 09: `find_duplicates(players, *, resolver: IdentityResolver | None = None)`: the resolver supplies canonical IDs (without it, each ID is its own), so groups already merged by aliases drop out. New `identity.normalize_tag(tag) -> str`.
+
+- step 10: `build_leaderboard` gains keyword-only `timezone: str = DEFAULT_TIMEZONE` (for `EventResult.date`); step 11 must pass `cfg.timezone`. New `core/scoring/tiebreak.py`: `rank_rows(rows, set_wins, *, head_to_head)`, `primary_key(row)`, `SetWins`, `POINTS_PRECISION`. Tests: `tests/test_points.py`, `tests/test_tiebreak.py` (`row(...)` helper builds unranked `LeaderboardRow`s), `tests/test_leaderboard.py` (`event(n, {player: placement}, sets)` helper; worked example).
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 

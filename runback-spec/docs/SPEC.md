@@ -625,9 +625,16 @@ def multiplier(num_entrants: int, cfg: ScoringConfig) -> float
 def base_points(placement: int, cfg: ScoringConfig) -> float
 def full_dq_player_ids(ed: EventData) -> set[int]
 
+# core/scoring/tiebreak.py
+SetWins = Mapping[tuple[int, int], int]          # (winner_id, loser_id) -> sets won, canonical IDs, no DQs
+def primary_key(row: LeaderboardRow) -> tuple[float, float, int]   # tiebreakers 1-3 as a sort key
+def rank_rows(rows: list[LeaderboardRow], set_wins: SetWins, *, head_to_head: bool
+              ) -> list[LeaderboardRow]           # ordered, rank/rank_display filled in
+
 # core/scoring/leaderboard.py
 def build_leaderboard(events: list[EventData], cfg: ScoringConfig,
-                      resolver: IdentityResolver) -> list[LeaderboardRow]
+                      resolver: IdentityResolver, *, timezone: str = DEFAULT_TIMEZONE
+                      ) -> list[LeaderboardRow]  # timezone sets EventResult.date
 
 # core/service.py
 def run_leaderboard(cfg: AppConfig, series: str, period: Period, data: DataService, repo: Repository,
