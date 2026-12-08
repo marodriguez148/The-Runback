@@ -5,6 +5,7 @@ See `docs/SPEC.md`.
 
 ```
 uv sync
+uv run pre-commit install  # one-time: runs ruff, mypy and pytest before each commit
 uv run runback init        # writes ./runback.toml
 ```
 

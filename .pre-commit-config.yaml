@@ -1,0 +1,34 @@
+# Pre-commit checks for Runback. Install once (from runback-app/): uv run pre-commit install
+#
+# These are the same checks the spec requires at the end of every step (runback-spec/CLAUDE.md).
+# They are local hooks that go through `uv run`, so tool versions come from runback-app/uv.lock
+# instead of being pinned a second time here. Each hook checks the whole project rather than just
+# the staged files (pass_filenames: false), because mypy and pytest need the full package anyway.
+# They only run when something under runback-app/ is staged, so spec-only commits skip them.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --directory runback-app ruff check .
+        language: system
+        files: ^runback-app/
+        pass_filenames: false
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run --directory runback-app ruff format --check .
+        language: system
+        files: ^runback-app/
+        pass_filenames: false
+      - id: mypy-core
+        name: mypy (strict, core)
+        entry: uv run --directory runback-app mypy src/runback/core
+        language: system
+        files: ^runback-app/
+        pass_filenames: false
+      - id: pytest
+        name: pytest (live tests excluded)
+        entry: uv run --directory runback-app pytest -q
+        language: system
+        files: ^runback-app/
+        pass_filenames: false
