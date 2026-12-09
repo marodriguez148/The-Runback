@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 13 — `docs/steps/13-polish.md`
+**Next step:** 14 — `docs/steps/14-h2h-core.md` (future feature: **confirm with the user before starting**)
 
 ## Status
 | Step | Status | Commit |
@@ -17,7 +17,7 @@
 | 10 Scoring | done | |
 | 11 Service + exports | done | |
 | 12 CLI | done | |
-| 13 Polish | todo | |
+| 13 Polish | done | |
 | 14 H2H core (future) | todo | |
 | 15 H2H CLI (future) | todo | |
 
@@ -84,6 +84,9 @@
 ` line endings. `--top N` keeps rows with `rank <= N` (ties at the cut stay), applied to every format. Default period → note in the table header, or on stderr for csv/json.
 - step 12: `discover` shows discovery only (no event selection), included → needs review → excluded. `player` and `players dupes` accept `--no-input` too (not in §11). `player` runs `load_event_data` + `build_leaderboard` itself (not `run_leaderboard`, which would prompt again for skipped candidates); matches are merged by canonical ID, the newest event's tag wins; ambiguous + `--no-input` → exit 1; a found player with no scored results → message, exit 0. `decisions`/`cache` commands don't read the config and don't create a cache that doesn't exist.
 - step 12: loguru's `-v` sink looks up `sys.stderr` on every write, so rich's live-display redirect prints logs above the progress bar instead of through it.
+- step 13: click usage errors (unknown option/command, missing argument, bad value, bare `runback` / `runback players` showing help) exit **1**, not click's 2, so 2 stays token-only (§11). Done by `cli/errors.py::RunbackGroup` (root `typer.Typer(cls=...)`), which sets `exit_code = 1` on any click `UsageError` from its `make_context`/`invoke`. Typer 0.29 vendors click as private `typer._click` (no `click` package installed), so `UsageError`/`Context` are imported from there; recheck on Typer upgrades.
+- step 13: Ctrl-C needed no code: Typer 0.29 turns `KeyboardInterrupt` into exit **130** with no traceback (`test_ctrl_c_exits_130_without_traceback`).
+- step 13: README rewritten for users (token, config walkthrough incl. finding `owner_ids`/`videogame_id` via a `tournament(slug){ owner{id} events{name videogame{id}} }` query, commands, discovery, scoring, cache, dev/live tests). Added `Runback/.github/workflows/ci.yml` (uv, Python 3.12: ruff, format check, mypy core, pytest with `--cov-fail-under=90`). Core coverage was already 98% before this step; tests and mypy core also pass on 3.12 locally.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -123,8 +126,7 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - Not yet seen live: preview sets (`preview_...` IDs) in unstarted/active events, and a populated league.
 
 ## Known gaps / notes for later
-- step 12: Typer/click usage errors (unknown option, missing argument, bad date format) exit **2**, which collides with the token exit code in §11. Step 13 could remap them to 1.
-- step 12: `init` keeps its own error handling (exit 1 when the file exists without `--force`). No KeyboardInterrupt handling yet (Ctrl-C shows a traceback).
+- step 12: `init` keeps its own error handling (exit 1 when the file exists without `--force`).
 - step 12: the prompt shows `Tournament.num_attendees` as "Entrants" (`Candidate` has no event entrant count). Box-drawing tables rendered fine when stdout was redirected in PowerShell; not tested on a legacy cp1252 console.
 - step 03: the live smoke test now passes (run in step 04 via the token wrapper above).
 - Logging (added outside the step plan): core logs through loguru (`from loguru import logger`); `runback/__init__.py` disables the `runback` namespace so core stays silent by default. `runback -v` (`cli/log.py::setup_logging`) enables it at DEBUG to stderr. Logged: each API request (operation + variables, never the token), retries with backoff, page-size cuts, lookup-cache hit/miss, event cache vs fetch, migrations, token source, each discovery decision. Tests: `tests/conftest.py` `logs` fixture collects `"LEVEL message"` strings; an autouse fixture resets loguru after each test. Step 12 added `-q`, tracebacks on `-v`, and the progress-safe log sink.

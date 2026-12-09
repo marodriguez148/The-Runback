@@ -269,6 +269,38 @@ def test_bad_period_exits_1(env: Env) -> None:
     assert "is after --to" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["leaderboard", SERIES, "--bogus"],  # unknown option
+        ["leaderboard"],  # missing argument
+        ["leaderboard", SERIES, "--from", "2026-13-01"],  # bad date
+        ["leaderboard", SERIES, "--format", "xml"],  # bad choice
+        ["nope"],  # unknown command
+        ["players", "nope"],  # unknown subcommand
+        [],  # no command: help, as a usage error
+    ],
+)
+def test_usage_errors_exit_1_not_2(env: Env, args: list[str]) -> None:
+    # Exit 2 means a token problem (§11), so click's usage errors are remapped.
+    result = invoke(env, *args)
+
+    assert result.exit_code == 1
+    assert env.router.calls == []
+
+
+def test_ctrl_c_exits_130_without_traceback(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    def interrupt(cfg: AppConfig) -> StartGGClient:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(context, "make_client", interrupt)
+
+    result = invoke(env, "leaderboard", SERIES, *PERIOD, "--no-input")
+
+    assert result.exit_code == 130
+    assert "Traceback" not in result.output
+
+
 def test_missing_token_exits_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockRouter
 ) -> None:

@@ -10,7 +10,7 @@ from rich.table import Table
 from rich.text import Text
 
 from runback.cli.context import PeriodArgs, State, open_repo, open_session
-from runback.cli.errors import UsageError, exit_on_error
+from runback.cli.errors import RunbackGroup, UsageError, exit_on_error
 from runback.cli.log import setup_logging
 from runback.cli.render import (
     DEFAULT_PERIOD_NOTE,
@@ -29,7 +29,7 @@ from runback.core.progress import Prompter
 from runback.core.scoring.leaderboard import build_leaderboard
 from runback.core.service import load_event_data, run_leaderboard
 
-app = typer.Typer(no_args_is_help=True, add_completion=False)
+app = typer.Typer(cls=RunbackGroup, no_args_is_help=True, add_completion=False)
 players_app = typer.Typer(no_args_is_help=True, help="Player identity tools.")
 decisions_app = typer.Typer(no_args_is_help=True, help="Saved discovery and event choices.")
 cache_app = typer.Typer(no_args_is_help=True, help="The local start.gg data cache.")
