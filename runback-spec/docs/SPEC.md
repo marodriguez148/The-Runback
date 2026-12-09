@@ -716,3 +716,71 @@ def build_h2h(a_id: int, b_id: int, events: list[EventData], leaderboard: list[L
 ### 19.4 Output
 - **Table (default)**: two summary panels side by side, a head-to-head record line, then the set history table.
 - **JSON**: `HeadToHead.model_dump_json()`, versioned like §12.
+
+## 20. Config files per series and game
+
+**Status: proposed (not yet in a step).** One config file per series *and* game, named after both, so a user can keep several side by side (another series, or another game at the same series) and pick one by name.
+
+### 20.1 Config name
+- A config is identified by its **name**: `<series>-<game>`, for example `up-the-block-sf6` or `up-the-block-t8`.
+- `<series>` and `<game>` are user-chosen slugs: lowercase letters, digits and single hyphens (`^[a-z0-9]+(-[a-z0-9]+)*$`). `<game>` is a short code of the user's choosing (`sf6`, `ssbu`, `t8`); it's only a label, and `videogame_id` stays the source of truth for the game.
+- The name is used everywhere the series name is used today: the `SERIES` CLI argument, the `[series.<name>]` table key, saved decisions and event choices in the cache, and `series` in the JSON export.
+
+### 20.2 Where config files live
+- `<config-dir>/<name>.toml`. `--config-dir PATH` is a new global flag; the **ASSUMPTION** default is `./configs` (relative to the working directory, like the old `./runback.toml`).
+- Each file holds **exactly one** `[series.<name>]` table, and `<name>` must match the file name (without `.toml`). Anything else is a `ConfigError` naming the file. The other sections (`timezone`, `[discovery]`, `[scoring]`, `[aliases]`, `[api]`) stay in the same file, so each config is self-contained. Two configs for the same community each keep their own `[aliases]` (see §20.7).
+- `configs/` is gitignored (configs are local, like `runback.toml` today).
+
+### 20.3 Choosing the config
+For every series command (`discover`, `leaderboard`, `player`, `players dupes`, and `h2h` later):
+1. `--config PATH` given → load that file and look up `SERIES` in it, as v1 does. The file may have any name and hold several series (an escape hatch, and backward compatible).
+2. Otherwise → load `<config-dir>/<SERIES>.toml`.
+3. Not found → `ConfigError` (exit 1): `no config named 'X' in configs/`, followed by the config names that do exist there (or "none yet") and a hint: `create one with: runback init SERIES GAME`.
+
+There's no fallback to `./runback.toml`. Existing users move their file (§20.6).
+
+`decisions` and `cache` commands don't read configs and are unchanged. Cached start.gg data stays shared between configs, so two configs over the same tournaments don't fetch them twice. Saved decisions are keyed by config name, so they're separate per game.
+
+### 20.4 `runback init`
+```
+runback init SERIES GAME [--videogame-id N] [--display-name TEXT] [--force]
+```
+- Validates both slugs (§20.1) and writes `<config-dir>/<SERIES>-<GAME>.toml`, creating `<config-dir>` if needed. It refuses to overwrite without `--force` (exit 1).
+- The template is the §10 template with one `[series.<SERIES>-<GAME>]` table. `display_name` defaults to the series slug in title case plus the game code in upper case (`up-the-block` + `sf6` → `"Up The Block SF6"`).
+- `--videogame-id` fills in `videogame_id`. Without it the file gets `videogame_id = 0` and a comment telling the user to set it. `SeriesConfig.videogame_id` must be `> 0`, so a forgotten placeholder fails loudly instead of silently scoring another game (the v1 template's sample `1386` can do exactly that).
+- `--path` is removed (use `--config-dir`).
+- Prints the path it wrote and the next step (`edit it, then: runback discover <name>`).
+
+### 20.5 Contracts (additions to §18, `core/config.py`)
+```python
+DEFAULT_CONFIG_DIR = Path("configs")
+SLUG_PATTERN: str                                        # §20.1 regex
+def config_name(series: str, game: str) -> str           # "<series>-<game>"; ConfigError on a bad slug
+def config_path(config_dir: Path, name: str) -> Path     # <config_dir>/<name>.toml
+def list_configs(config_dir: Path) -> list[str]          # names of *.toml files, sorted; [] if the dir is missing
+def load_named_config(config_dir: Path, name: str) -> AppConfig
+    # ConfigError if the file is missing (message lists list_configs), or it doesn't hold
+    # exactly one series table named `name`
+def write_template(path: Path, name: str, *, display_name: str, videogame_id: int | None) -> None
+    # replaces write_template(path)
+```
+`load_config(path)` is unchanged and still used for `--config`. The CLI's `State` gains `config_dir: Path` and `config_path` becomes `Path | None`. `open_session` picks the loader by §20.3.
+
+### 20.6 Changes elsewhere
+- §10: default location becomes `configs/<name>.toml`; the example uses one series table named `<series>-<game>`; `videogame_id` must be positive.
+- §11: `init` signature from §20.4; new global flag `--config-dir`; `--config` described as the explicit-file override.
+- README: config section rewritten around `runback init SERIES GAME`; migration note: move `runback.toml` to `configs/<series>-<game>.toml`, rename its `[series.X]` table to match, and optionally `runback decisions clear <old-name>`, since saved decisions under the old name aren't carried over.
+- Root `.gitignore`: add `configs/`.
+
+### 20.7 Not in scope (possible follow-ups)
+- Looking up `videogame_id` by game name, or seeding a config from a tournament slug (owner ID, name pattern, location), in `init`.
+- A `runback configs` command listing configs with their display name and game (the "not found" error already lists names).
+- A shared aliases file for several configs of one community (start.gg player IDs are the same across games).
+- Default export file names in an output folder based on the config name.
+
+### 20.8 Tests
+- `config_name`: valid pairs; bad slugs (uppercase, spaces, empty, leading/trailing/double hyphen) → `ConfigError`.
+- `load_named_config`: found; missing file (message lists available names, and says "none yet" for an empty or missing dir); file with zero, two, or a differently-named series table; invalid content still gives the line-specific errors from `load_config`.
+- `list_configs`: ignores non-`.toml` files; sorted; missing dir → `[]`.
+- `videogame_id = 0` → `ConfigError`.
+- CLI: `init up-the-block sf6` writes `configs/up-the-block-sf6.toml` that loads; with `--videogame-id` the file loads as is; without it loading fails on `videogame_id`; existing file without `--force` → exit 1; bad slug → exit 1; `--config-dir` honoured. `leaderboard NAME` loads `configs/NAME.toml`; `--config` still works; unknown name → exit 1 listing available configs. Existing CLI tests move to the config-dir layout (or keep using `--config`).
