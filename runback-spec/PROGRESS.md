@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 14 — `docs/steps/14-h2h-core.md` (future feature: **confirm with the user before starting**)
+**Next step:** 16 — `docs/steps/16-config-files.md` (then 14, a future feature: confirm with the user before starting it)
 
 ## Status
 | Step | Status | Commit |
@@ -20,6 +20,7 @@
 | 13 Polish | done | |
 | 14 H2H core (future) | todo | |
 | 15 H2H CLI (future) | todo | |
+| 16 Config files per series/game | todo | |
 
 ## Decisions and deviations from the spec
 <!-- One line each: "step NN: what changed and why" -->
@@ -37,7 +38,7 @@
 - step 03: `paginate` tracks how many nodes it has yielded and derives `page`/skip from that, so halving `per_page` mid-run (even from an odd size) neither skips nor repeats nodes. It raises `ApiError` if `path` is missing/null in the response (e.g. `event: null`), and treats `totalPages: null` / `nodes: null` as empty.
 - step 03: `get_token` reads `.env` from the current directory only (no parent search, no python-dotenv dependency; small built-in parser).
 - step 04: queries written from the schema reference, then verified live (see below). **All fixtures are hand-written** (`tests/fixtures/README.md`), matching the verified shapes.
-- step 04: the token is in `Runback/.env` (repo root), not `runback-app/.env`. To use it without exposing it, run commands through a wrapper that calls `get_token(Path('../.env'), environ={})`, passes it to a subprocess as `STARTGG_TOKEN`, and replaces the token with `***` in the output. Never read or print `.env`.
+- step 04 (updated after step 13): the token is in `runback-app/.env` (moved from the repo root so every command runs from `runback-app/`; SPEC §20.2). `runback` and `get_token()` pick it up from there with no wrapper. Never read or print `.env`.
 - step 04: `parse_standing` uses the participant's `gamerTag`/`prefix` (tag at that tournament), falling back to the player's; blank prefix → `None`. `user_slug` comes from `participant.user.slug` (null → guest).
 - step 04: `is_singles` = not (`teamRosterSize.maxPlayers > 1`) and `type == 1`; with neither field set it's `True` and the entrant check is the fallback (`parse_standing`/`parse_set` raise `ParseError` on entrants with ≠ 1 participant).
 - step 04: `is_dq` = `displayScore` is "DQ" (case/space-insensitive) **or** a slot game score is -1. Negative scores become `None`. Slot 0 = player A, slot 1 = player B.

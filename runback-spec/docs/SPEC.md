@@ -356,6 +356,7 @@ The build is split into small steps, each sized to fit one agent session. The st
 | 13 | `13-polish.md` | README, error messages, coverage, CI | 12 |
 | 14 | `14-h2h-core.md` | **Future**: head-to-head stats in core (§19) | 13 |
 | 15 | `15-h2h-cli.md` | **Future**: `runback h2h` command + outputs | 14 |
+| 16 | `16-config-files.md` | One config file per series and game, picked by name (§20). Build before 14 | 13 |
 
 Steps 05 and 09 only depend on 02, so they can be done in any order after it. Commit at the end of every step.
 
@@ -719,7 +720,7 @@ def build_h2h(a_id: int, b_id: int, events: list[EventData], leaderboard: list[L
 
 ## 20. Config files per series and game
 
-**Status: proposed (not yet in a step).** One config file per series *and* game, named after both, so a user can keep several side by side (another series, or another game at the same series) and pick one by name.
+**Status: planned (step 16).** One config file per series *and* game, named after both, so a user can keep several side by side (another series, or another game at the same series) and pick one by name.
 
 ### 20.1 Config name
 - A config is identified by its **name**: `<series>-<game>`, for example `up-the-block-sf6` or `up-the-block-t8`.
@@ -727,9 +728,10 @@ def build_h2h(a_id: int, b_id: int, events: list[EventData], leaderboard: list[L
 - The name is used everywhere the series name is used today: the `SERIES` CLI argument, the `[series.<name>]` table key, saved decisions and event choices in the cache, and `series` in the JSON export.
 
 ### 20.2 Where config files live
-- `<config-dir>/<name>.toml`. `--config-dir PATH` is a new global flag; the **ASSUMPTION** default is `./configs` (relative to the working directory, like the old `./runback.toml`).
+- `<config-dir>/<name>.toml`. `--config-dir PATH` is a new global flag; the default is `./configs`, relative to the working directory like the old `./runback.toml`.
+- **Working-directory convention:** Runback is run from `runback-app/`, so the defaults put configs in `runback-app/configs/`, exports in `runback-app/output/` (passed with `--output`), and the token's `.env` in `runback-app/.env` (`get_token` reads `./.env`; unchanged).
 - Each file holds **exactly one** `[series.<name>]` table, and `<name>` must match the file name (without `.toml`). Anything else is a `ConfigError` naming the file. The other sections (`timezone`, `[discovery]`, `[scoring]`, `[aliases]`, `[api]`) stay in the same file, so each config is self-contained. Two configs for the same community each keep their own `[aliases]` (see §20.7).
-- `configs/` is gitignored (configs are local, like `runback.toml` today).
+- `configs/` is gitignored in `runback-app/.gitignore` (configs are local, like `runback.toml` today).
 
 ### 20.3 Choosing the config
 For every series command (`discover`, `leaderboard`, `player`, `players dupes`, and `h2h` later):
@@ -770,7 +772,8 @@ def write_template(path: Path, name: str, *, display_name: str, videogame_id: in
 - §10: default location becomes `configs/<name>.toml`; the example uses one series table named `<series>-<game>`; `videogame_id` must be positive.
 - §11: `init` signature from §20.4; new global flag `--config-dir`; `--config` described as the explicit-file override.
 - README: config section rewritten around `runback init SERIES GAME`; migration note: move `runback.toml` to `configs/<series>-<game>.toml`, rename its `[series.X]` table to match, and optionally `runback decisions clear <old-name>`, since saved decisions under the old name aren't carried over.
-- Root `.gitignore`: add `configs/`.
+- `runback-app/.gitignore`: add `configs/`.
+- README: say to run every command from `runback-app/` and keep `.env` there; show exports going to `output/`.
 
 ### 20.7 Not in scope (possible follow-ups)
 - Looking up `videogame_id` by game name, or seeding a config from a tournament slug (owner ID, name pattern, location), in `init`.
