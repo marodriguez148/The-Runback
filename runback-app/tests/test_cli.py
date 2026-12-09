@@ -18,7 +18,7 @@ from typer.testing import CliRunner
 
 from runback.cli import context
 from runback.cli.app import app
-from runback.cli.render import DEFAULT_PERIOD_NOTE, RichProgress, print_duplicates
+from runback.cli.render import DEFAULT_PERIOD_NOTE, RichProgress, ordinal, print_duplicates
 from runback.core.api.client import ENDPOINT, StartGGClient
 from runback.core.config import AppConfig
 from runback.core.fetch import DataService, PageSizes
@@ -112,6 +112,8 @@ def test_leaderboard_table_with_no_input(env: Env) -> None:
     header = next(line for line in out.splitlines() if "Rank" in line)
     assert all(column in header for column in COLUMNS)
     assert "Player1 " in out
+    player1 = next(line for line in out.splitlines() if "Player1 " in line)
+    assert "│  1st │" in player1  # Best, as an ordinal
     assert "Needs review (not scored) (2):" in out
     assert LARGE_SLUG in out and "tournament/anon-weekly-2" in out
     assert DEFAULT_PERIOD_NOTE not in out
@@ -403,6 +405,7 @@ def test_player_breakdown(env: Env, query: str) -> None:
     assert result.exit_code == 0, result.output
     out = result.stdout
     assert "Player1 (ID 4001) · Anon Weekly" in out
+    assert "best 1st" in out
     assert "W-L" in out
     for column in ("Date", "Tournament", "Place", "Entrants", "Mult.", "Points"):
         assert column in out
@@ -439,6 +442,31 @@ def test_players_dupes_with_none(env: Env) -> None:
 
     assert result.exit_code == 0, result.output
     assert "No possible duplicates found." in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("n", "text"),
+    [
+        (1, "1st"),
+        (2, "2nd"),
+        (3, "3rd"),
+        (4, "4th"),
+        (9, "9th"),
+        (11, "11th"),
+        (12, "12th"),
+        (13, "13th"),
+        (21, "21st"),
+        (22, "22nd"),
+        (23, "23rd"),
+        (25, "25th"),
+        (101, "101st"),
+        (111, "111th"),
+        (112, "112th"),
+        (113, "113th"),
+    ],
+)
+def test_ordinal(n: int, text: str) -> None:
+    assert ordinal(n) == text
 
 
 def test_duplicates_table() -> None:

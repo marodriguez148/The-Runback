@@ -286,7 +286,7 @@ Command name: `runback`.
 
 ## 12. Output formats
 
-**Console (default)**: a `rich` table with columns `Rank | Player | Points | Events | Best | W-L | Win%`. A header shows the series, period and tournament count. The footer lists excluded and needs-review tournaments when there are any.
+**Console (default)**: a `rich` table with columns `Rank | Player | Points | Events | Best | W-L | Win%`. `Best` is shown as an ordinal (`1st`, `2nd`, `3rd`, `4th`, `11th`, `21st`, ...); CSV and JSON keep it a plain number. A header shows the series, period and tournament count. The footer lists excluded and needs-review tournaments when there are any.
 
 **CSV**: one row per player with the same columns, plus `player_id`. `--detail` writes a second CSV (`<name>_detail.csv`) with one row per player per event.
 

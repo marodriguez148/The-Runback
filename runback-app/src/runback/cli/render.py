@@ -51,6 +51,16 @@ def win_rate_text(win_rate: float | None) -> str:
     return "-" if win_rate is None else f"{win_rate * 100:.2f}%"
 
 
+_ORDINAL_SUFFIXES = {1: "st", 2: "nd", 3: "rd"}
+
+
+def ordinal(n: int) -> str:
+    """1st, 2nd, 3rd, 4th, ...; 11th-13th (and 111th-113th, ...) take "th"."""
+    if 10 <= n % 100 <= 20:
+        return f"{n}th"
+    return f"{n}{_ORDINAL_SUFFIXES.get(n % 10, 'th')}"
+
+
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
@@ -87,7 +97,7 @@ def print_leaderboard(
                 Text(row.tag),
                 f"{row.points:.2f}",
                 str(row.events),
-                str(row.best_placement),
+                ordinal(row.best_placement),
                 f"{row.sets_won}-{row.sets_lost}",
                 win_rate_text(row.win_rate),
             )
@@ -122,7 +132,7 @@ def print_player(
     """One player's rank, totals and W-L, then a row per event."""
     totals = (
         f"Rank {row.rank_display} · {row.points:.2f} points · "
-        f"{_plural(row.events, 'event')} · best {row.best_placement} · "
+        f"{_plural(row.events, 'event')} · best {ordinal(row.best_placement)} · "
         f"W-L {row.sets_won}-{row.sets_lost} ({win_rate_text(row.win_rate)})"
     )
     _header(
