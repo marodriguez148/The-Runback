@@ -22,3 +22,7 @@ htmlcov/
 *.db
 *.db-wal
 *.db-shm
+
+# Exported leaderboards. .gitkeep keeps the folder in clones, since --output needs it to exist.
+output/*
+!output/.gitkeep
