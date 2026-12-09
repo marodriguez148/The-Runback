@@ -1,2 +1,5 @@
 # Secrets
 .env
+
+# Local Runback series configs (anywhere in the repo)
+runback.toml
