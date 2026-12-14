@@ -201,14 +201,14 @@ Store each player's W-L. Set records count only sets from the included events.
 
 ## 10. Configuration file
 
-Default location: `./runback.toml` (override with `--config`). `runback init` writes a commented template.
+One file per series and game: `configs/<series>-<game>.toml` (§20), or any file passed with `--config`. `runback init SERIES GAME` writes a commented template.
 
 ```toml
 timezone = "America/New_York"
 
-[series.weekly-smash]
+[series.weekly-smash-ssbu]            # exactly one; matches the file name
 display_name = "Weekly Smash"
-videogame_id = 1386                  # verify ID for the target game
+videogame_id = 1386                  # must be > 0; verify ID for the target game
 search_terms = ["Weekly Smash"]
 name_regex = "^Weekly Smash #\\d+"
 owner_ids = [161429]
@@ -219,7 +219,7 @@ expected_location = { city = "New York", state = "NY" }   # optional
 online = false                       # optional
 event_name_exclude = "Redemption|Amateur"
 
-[series.weekly-smash.seasons]
+[series.weekly-smash-ssbu.seasons]
 "2026-S1" = { from = "2026-01-01", to = "2026-06-30" }
 "2026-S2" = { from = "2026-07-01", to = "2026-12-31" }
 
@@ -270,7 +270,7 @@ Command name: `runback`.
 
 | Command | Purpose |
 |---|---|
-| `runback init` | Write a config template. |
+| `runback init SERIES GAME [--videogame-id N] [--display-name TEXT] [--force]` | Write a config template to `<config-dir>/SERIES-GAME.toml` (§20.4). |
 | `runback discover SERIES [--from --to / --season] [--no-input]` | Show candidates with confidence and reasons; prompt on uncertain ones. |
 | `runback leaderboard SERIES [--from --to / --season] [--format table\|csv\|json] [--output PATH] [--top N] [--detail] [--no-input] [--refresh]` | Main command. Default format `table` printed to the console. |
 | `runback player SERIES TAG_OR_ID [period flags]` | Per-player breakdown: each event, placement, entrants, multiplier, points, W-L. |
@@ -278,7 +278,9 @@ Command name: `runback`.
 | `runback decisions list\|clear SERIES` | View or reset saved discovery/event choices. |
 | `runback cache info\|clear` | Cache size and location; clear it. |
 
-**Global flags**: `--config PATH`, `--verbose/-v`, `--quiet/-q`.
+`SERIES` is a config name, `<series>-<game>` (§20.1), everywhere except in `init`.
+
+**Global flags**: `--config-dir PATH` (default `configs`; `SERIES` is looked up there), `--config PATH` (explicit file, overrides the lookup, §20.3), `--cache-dir PATH`, `--verbose/-v`, `--quiet/-q`.
 
 **Exit codes**: 0 success; 1 user/config error; 2 missing/invalid token; 3 API failure after retries.
 
@@ -295,7 +297,7 @@ Command name: `runback`.
 {
   "schema_version": 1,
   "generated_at": "ISO-8601",
-  "series": "weekly-smash",
+  "series": "weekly-smash-ssbu",
   "period": {"from": "2026-01-01", "to": "2026-06-30", "timezone": "America/New_York"},
   "scoring_config": { "...": "the resolved scoring settings" },
   "tournaments": [
@@ -493,7 +495,13 @@ class NullProgress:  # no-op implementation, the default everywhere
 def load_config(path: Path) -> AppConfig                     # raises ConfigError with line-specific messages
 def resolve_period(cfg: AppConfig, series: str, from_: date | None, to: date | None,
                    season: str | None, today: date) -> Period
-def write_template(path: Path) -> None
+DEFAULT_CONFIG_DIR = Path("configs"); SLUG_PATTERN: str
+def config_name(series: str, game: str) -> str               # "<series>-<game>"; ConfigError on a bad slug
+def config_path(config_dir: Path, name: str) -> Path         # <config_dir>/<name>.toml
+def list_configs(config_dir: Path) -> list[str]              # sorted names; [] if the dir is missing
+def load_named_config(config_dir: Path, name: str) -> AppConfig   # ConfigError if missing or not exactly one table `name`
+def render_template(name: str, *, display_name: str, videogame_id: int | None) -> str
+def write_template(path: Path, name: str, *, display_name: str, videogame_id: int | None) -> None   # creates the folder
 
 # core/errors.py
 class RunbackError(Exception); class ConfigError(RunbackError); class AuthError(RunbackError)
@@ -720,7 +728,7 @@ def build_h2h(a_id: int, b_id: int, events: list[EventData], leaderboard: list[L
 
 ## 20. Config files per series and game
 
-**Status: planned (step 16).** One config file per series *and* game, named after both, so a user can keep several side by side (another series, or another game at the same series) and pick one by name.
+**Status: done (step 16).** One config file per series *and* game, named after both, so a user can keep several side by side (another series, or another game at the same series) and pick one by name.
 
 ### 20.1 Config name
 - A config is identified by its **name**: `<series>-<game>`, for example `up-the-block-sf6` or `up-the-block-t8`.

@@ -17,6 +17,9 @@ dist/
 coverage.xml
 htmlcov/
 
+# Local series configs (`runback init`)
+configs/
+
 # Runback local files
 *.sqlite3
 *.db

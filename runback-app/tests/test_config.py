@@ -5,13 +5,20 @@ import pytest
 
 from runback.core.config import (
     DEFAULT_POINTS,
-    TEMPLATE,
     AppConfig,
+    config_name,
+    config_path,
+    list_configs,
     load_config,
+    load_named_config,
+    render_template,
     resolve_period,
     write_template,
 )
 from runback.core.errors import ConfigError
+
+TEMPLATE = render_template("weekly-smash", display_name="Weekly Smash", videogame_id=1386)
+MINIMAL_SERIES = '[series.{name}]\ndisplay_name = "S"\nvideogame_id = 1\nowner_ids = [1]\n'
 
 
 def _write(tmp_path: Path, text: str) -> Path:
@@ -34,7 +41,7 @@ def _line_of(text: str, needle: str) -> int:
 
 def test_template_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "runback.toml"
-    write_template(path)
+    write_template(path, "weekly-smash", display_name="Weekly Smash", videogame_id=1386)
     cfg = load_config(path)
 
     assert cfg.timezone == "America/New_York"
@@ -76,6 +83,125 @@ def test_native_toml_dates_in_seasons(tmp_path: Path) -> None:
     text = _template_with('from = "2026-01-01"', "from = 2026-01-01")
     cfg = load_config(_write(tmp_path, text))
     assert cfg.series["weekly-smash"].seasons["2026-S1"].from_ == date(2026, 1, 1)
+
+
+def test_template_escapes_the_display_name(tmp_path: Path) -> None:
+    display_name = 'Pokémon "$name" \\ Weekly'
+    path = tmp_path / "s-g.toml"
+    write_template(path, "s-g", display_name=display_name, videogame_id=1)
+    assert load_config(path).series["s-g"].display_name == display_name
+
+
+def test_template_without_a_game_id_fails_to_load(tmp_path: Path) -> None:
+    path = tmp_path / "new" / "s-g.toml"  # the folder is created
+    write_template(path, "s-g", display_name="S", videogame_id=None)
+    line = _line_of(path.read_text(encoding="utf-8"), "videogame_id =")
+    with pytest.raises(ConfigError) as info:
+        load_config(path)
+    assert f"series.s-g.videogame_id (line {line}): Input should be greater than 0" in str(
+        info.value
+    )
+
+
+# --- configs by name -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("series", "game", "name"),
+    [
+        ("up-the-block", "sf6", "up-the-block-sf6"),
+        ("weekly", "t8", "weekly-t8"),
+        ("2xko", "2xko", "2xko-2xko"),
+    ],
+)
+def test_config_name(series: str, game: str, name: str) -> None:
+    assert config_name(series, game) == name
+
+
+@pytest.mark.parametrize(
+    "bad", ["Weekly", "up the block", "", "-a", "a-", "a--b", "a_b", "../a", "a\n"]
+)
+def test_config_name_rejects_bad_slugs(bad: str) -> None:
+    with pytest.raises(ConfigError, match="invalid series"):
+        config_name(bad, "sf6")
+    with pytest.raises(ConfigError, match="invalid game"):
+        config_name("weekly", bad)
+
+
+def _write_named(config_dir: Path, name: str, *tables: str) -> Path:
+    config_dir.mkdir(exist_ok=True)
+    path = config_path(config_dir, name)
+    path.write_text("".join(MINIMAL_SERIES.format(name=t) for t in tables), encoding="utf-8")
+    return path
+
+
+def test_list_configs(tmp_path: Path) -> None:
+    _write_named(tmp_path, "b-sf6", "b-sf6")
+    _write_named(tmp_path, "a-t8", "a-t8")
+    (tmp_path / "notes.txt").write_text("", encoding="utf-8")
+    (tmp_path / "folder.toml").mkdir()
+    assert list_configs(tmp_path) == ["a-t8", "b-sf6"]
+
+
+def test_list_configs_missing_dir(tmp_path: Path) -> None:
+    assert list_configs(tmp_path / "nope") == []
+
+
+def test_load_named_config(tmp_path: Path) -> None:
+    _write_named(tmp_path, "a-sf6", "a-sf6")
+    assert list(load_named_config(tmp_path, "a-sf6").series) == ["a-sf6"]
+
+
+def test_load_named_config_missing_lists_the_available_ones(tmp_path: Path) -> None:
+    _write_named(tmp_path, "b-sf6", "b-sf6")
+    _write_named(tmp_path, "a-t8", "a-t8")
+    with pytest.raises(ConfigError) as info:
+        load_named_config(tmp_path, "nope")
+    assert str(info.value) == (
+        f"no config named 'nope' in {tmp_path.as_posix()}/; available: a-t8, b-sf6; "
+        "create one with: runback init SERIES GAME"
+    )
+
+
+@pytest.mark.parametrize("folder", [".", "nope"])
+def test_load_named_config_with_none_yet(tmp_path: Path, folder: str) -> None:
+    with pytest.raises(ConfigError, match="available: none yet"):
+        load_named_config(tmp_path / folder, "a-sf6")
+
+
+@pytest.mark.parametrize("name", ["A-SF6", "../a-sf6"])
+def test_load_named_config_needs_the_exact_name(tmp_path: Path, name: str) -> None:
+    # "A-SF6" would open a-sf6.toml on Windows; "../a-sf6" would leave the folder.
+    _write_named(tmp_path, "a-sf6", "a-sf6")
+    _write_named(tmp_path / "configs", "a-sf6", "a-sf6")
+    with pytest.raises(ConfigError, match="no config named"):
+        load_named_config(tmp_path / "configs", name)
+
+
+@pytest.mark.parametrize("tables", [("other",), ("a-sf6", "other")])
+def test_load_named_config_wrong_tables(tmp_path: Path, tables: tuple[str, ...]) -> None:
+    path = _write_named(tmp_path, "a-sf6", *tables)
+    found = ", ".join(f"[series.{t}]" for t in tables)
+    with pytest.raises(ConfigError) as info:
+        load_named_config(tmp_path, "a-sf6")
+    assert str(info.value) == (
+        f"{path} must hold exactly one series table, [series.a-sf6]; found: {found}"
+    )
+
+
+def test_load_named_config_without_a_series(tmp_path: Path) -> None:
+    path = _write_named(tmp_path, "a-sf6")
+    with pytest.raises(ConfigError) as info:
+        load_named_config(tmp_path, "a-sf6")
+    assert str(path) in str(info.value)
+    assert "at least one [series.<name>] table is required" in str(info.value)
+
+
+def test_load_named_config_keeps_line_errors(tmp_path: Path) -> None:
+    path = _write_named(tmp_path, "a-sf6", "a-sf6")
+    path.write_text(path.read_text(encoding="utf-8") + 'name_regex = "("\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"series.a-sf6.name_regex \(line 5\): invalid regex"):
+        load_named_config(tmp_path, "a-sf6")
 
 
 # --- validation errors ---------------------------------------------------------
@@ -217,7 +343,7 @@ def test_reports_every_error_at_once(tmp_path: Path) -> None:
 @pytest.fixture
 def cfg(tmp_path: Path) -> AppConfig:
     path = tmp_path / "runback.toml"
-    write_template(path)
+    path.write_text(TEMPLATE, encoding="utf-8")
     return load_config(path)
 
 

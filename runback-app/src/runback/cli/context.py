@@ -14,7 +14,13 @@ from runback.cli.prompts import TerminalPrompter
 from runback.cli.render import RichProgress
 from runback.core.api.auth import get_token
 from runback.core.api.client import StartGGClient
-from runback.core.config import AppConfig, SeriesConfig, load_config, resolve_period
+from runback.core.config import (
+    AppConfig,
+    SeriesConfig,
+    load_config,
+    load_named_config,
+    resolve_period,
+)
 from runback.core.fetch import DataService, PageSizes
 from runback.core.models import Period
 from runback.core.storage.db import default_db_path
@@ -28,7 +34,8 @@ PAGE_SIZES = PageSizes()
 class State:
     """Global options (set by the app callback) and the two consoles."""
 
-    config_path: Path
+    config_path: Path | None  # --config: an explicit file, used instead of config_dir
+    config_dir: Path
     cache_dir: Path | None
     verbose: bool
     quiet: bool
@@ -99,7 +106,10 @@ def open_session(
     Config, series and period errors come first, then the token, so nothing is opened or
     fetched for a run that can't succeed.
     """
-    cfg = load_config(state.config_path)
+    if state.config_path is not None:
+        cfg = load_config(state.config_path)
+    else:
+        cfg = load_named_config(state.config_dir, series)
     today = datetime.now(ZoneInfo(cfg.timezone)).date()
     period = resolve_period(
         cfg, series, period_args.from_, period_args.to, period_args.season, today

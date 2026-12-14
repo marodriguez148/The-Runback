@@ -19,7 +19,7 @@ from runback.cli.render import (
     print_leaderboard,
     print_player,
 )
-from runback.core.config import write_template
+from runback.core.config import DEFAULT_CONFIG_DIR, config_name, config_path, write_template
 from runback.core.discovery import matcher
 from runback.core.export.csv_export import to_csv, to_detail_csv
 from runback.core.export.json_export import to_json
@@ -46,7 +46,7 @@ class OutputFormat(StrEnum):
 
 # --- shared options -------------------------------------------------------------------
 
-SeriesArg = Annotated[str, typer.Argument(help="Series name from the config.")]
+SeriesArg = Annotated[str, typer.Argument(help="Config name, like up-the-block-sf6.")]
 FromOpt = Annotated[
     datetime | None,
     typer.Option("--from", formats=["%Y-%m-%d"], help="First day, inclusive (YYYY-MM-DD)."),
@@ -78,7 +78,13 @@ def _state(ctx: typer.Context) -> State:
 @app.callback()
 def main(
     ctx: typer.Context,
-    config: Annotated[Path, typer.Option(help="Config file.")] = Path("runback.toml"),
+    config: Annotated[
+        Path | None,
+        typer.Option(help="Use this config file instead of looking SERIES up in --config-dir."),
+    ] = None,
+    config_dir: Annotated[
+        Path, typer.Option(help="Folder with the <series>-<game>.toml configs.")
+    ] = DEFAULT_CONFIG_DIR,
     cache_dir: Annotated[
         Path | None, typer.Option(help="Cache folder (default: the user cache dir).")
     ] = None,
@@ -92,20 +98,43 @@ def main(
 ) -> None:
     """Points leaderboard for a start.gg tournament series."""
     setup_logging(verbose)
-    ctx.obj = State(config_path=config, cache_dir=cache_dir, verbose=verbose, quiet=quiet)
+    ctx.obj = State(
+        config_path=config,
+        config_dir=config_dir,
+        cache_dir=cache_dir,
+        verbose=verbose,
+        quiet=quiet,
+    )
 
 
 @app.command()
 def init(
-    path: Annotated[Path, typer.Option(help="Where to write the config.")] = Path("runback.toml"),
+    ctx: typer.Context,
+    series: Annotated[str, typer.Argument(help="Series slug, like up-the-block.")],
+    game: Annotated[str, typer.Argument(help="Short game code of your choice, like sf6.")],
+    videogame_id: Annotated[
+        int | None, typer.Option(min=1, help="The game's start.gg videogame ID.")
+    ] = None,
+    display_name: Annotated[
+        str | None, typer.Option(help="Title for output (default: from SERIES and GAME).")
+    ] = None,
     force: Annotated[bool, typer.Option(help="Overwrite an existing file.")] = False,
 ) -> None:
-    """Write a commented config template."""
-    if path.exists() and not force:
-        typer.echo(f"{path} already exists; pass --force to overwrite it.", err=True)
-        raise typer.Exit(code=1)
-    write_template(path)
-    typer.echo(f"Wrote {path}. Edit it, then set STARTGG_TOKEN in your environment.")
+    """Write a commented config for one series and game: <config-dir>/SERIES-GAME.toml."""
+    state = _state(ctx)
+    with exit_on_error(state.err, verbose=state.verbose):
+        name = config_name(series, game)
+        path = config_path(state.config_dir, name)
+        if path.exists() and not force:
+            raise UsageError(f"{path} already exists; pass --force to overwrite it")
+        if display_name is None:
+            words = [word.capitalize() for word in series.split("-")]
+            display_name = " ".join([*words, game.upper()])
+        try:
+            write_template(path, name, display_name=display_name, videogame_id=videogame_id)
+        except OSError as exc:
+            raise UsageError(f"cannot write {path}: {exc}") from exc
+    typer.echo(f"Wrote {path}. Edit it, then: runback discover {name}")
 
 
 # --- discover / leaderboard -------------------------------------------------------------

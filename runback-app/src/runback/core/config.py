@@ -1,9 +1,11 @@
-"""Load and validate `runback.toml` (SPEC §10) and resolve the time period (SPEC §7)."""
+"""Load and validate config files (SPEC §10, §20) and resolve the time period (SPEC §7)."""
 
+import json
 import re
 import tomllib
 from datetime import date
 from pathlib import Path
+from string import Template
 from typing import Any, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -13,6 +15,9 @@ from runback.core.errors import ConfigError
 from runback.core.models import Period
 
 DEFAULT_TIMEZONE = "America/New_York"  # ASSUMPTION (SPEC §7)
+
+DEFAULT_CONFIG_DIR = Path("configs")
+SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 DEFAULT_POINTS: dict[int, float] = {
     1: 100,
@@ -82,7 +87,7 @@ class SeasonConfig(_Strict):
 
 class SeriesConfig(_Strict):
     display_name: str
-    videogame_id: int
+    videogame_id: int = Field(gt=0)  # the template writes 0 when it has to be filled in
     search_terms: list[str] = Field(default_factory=list)
     name_regex: str | None = None
     owner_ids: list[int] = Field(default_factory=list)
@@ -249,7 +254,9 @@ def load_config(path: Path) -> AppConfig:
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
-        raise ConfigError(f"config file not found: {path} (run `runback init`)") from exc
+        raise ConfigError(
+            f"config file not found: {path} (run `runback init SERIES GAME`)"
+        ) from exc
     except OSError as exc:
         raise ConfigError(f"cannot read config {path}: {exc}") from exc
     try:
@@ -260,6 +267,49 @@ def load_config(path: Path) -> AppConfig:
         return AppConfig.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(_format_errors(path, exc, text)) from exc
+
+
+# --- configs by name (SPEC §20) ------------------------------------------------
+
+
+def config_name(series: str, game: str) -> str:
+    """`<series>-<game>`, the name of a config. Raises ConfigError if either slug is bad."""
+    for what, slug in (("series", series), ("game", game)):
+        if not re.fullmatch(SLUG_PATTERN, slug):
+            raise ConfigError(
+                f"invalid {what} {slug!r}: use lowercase letters, digits and single hyphens"
+            )
+    return f"{series}-{game}"
+
+
+def config_path(config_dir: Path, name: str) -> Path:
+    return config_dir / f"{name}.toml"
+
+
+def list_configs(config_dir: Path) -> list[str]:
+    """Names of the configs in `config_dir`, sorted; empty if the folder doesn't exist."""
+    return sorted(p.stem for p in config_dir.glob("*.toml") if p.is_file())
+
+
+def load_named_config(config_dir: Path, name: str) -> AppConfig:
+    """Load `<config_dir>/<name>.toml`, which must hold exactly the series table `name`."""
+    available = list_configs(config_dir)
+    # Checked against the listing, not the path, so a name only matches with its exact case
+    # (Windows paths ignore case) and can't point outside the folder.
+    if name not in available:
+        raise ConfigError(
+            f"no config named {name!r} in {config_dir.as_posix()}/; "
+            f"available: {', '.join(available) or 'none yet'}; "
+            "create one with: runback init SERIES GAME"
+        )
+    path = config_path(config_dir, name)
+    cfg = load_config(path)
+    if list(cfg.series) != [name]:
+        found = ", ".join(f"[series.{key}]" for key in cfg.series)
+        raise ConfigError(
+            f"{path} must hold exactly one series table, [series.{name}]; found: {found}"
+        )
+    return cfg
 
 
 def resolve_period(
@@ -298,15 +348,18 @@ def resolve_period(
 
 # --- template ----------------------------------------------------------------
 
-TEMPLATE = r"""# Runback config. The start.gg API token never goes here: set STARTGG_TOKEN instead.
+# The `$` placeholders are filled in by `render_template`.
+TEMPLATE = Template(
+    r"""# Runback config. The start.gg API token never goes here: set STARTGG_TOKEN instead.
 
 # Timezone used to read --from/--to dates and season ranges (IANA name).
 timezone = "America/New_York"
 
-# One table per series. The name after "series." is what you pass on the command line.
-[series.weekly-smash]
-display_name = "Weekly Smash"
-videogame_id = 1386                  # start.gg videogame ID; verify it for your game
+# Exactly one series per file. Its name must match the file name, and it's what you pass on
+# the command line. The search terms, IDs, location and seasons below are examples: replace them.
+[series.$name]
+display_name = $display_name
+videogame_id = $videogame_id
 search_terms = ["Weekly Smash"]      # tournament-name searches
 name_regex = "^Weekly Smash #\\d+"   # strong signal when a tournament name matches
 owner_ids = [161429]                 # start.gg user IDs of the organizers
@@ -318,7 +371,7 @@ online = false                       # optional
 event_name_exclude = "Redemption|Amateur"   # regex for side events to skip
 
 # Named date ranges for --season (both ends inclusive).
-[series.weekly-smash.seasons]
+[series.$name.seasons]
 "2026-S1" = { from = "2026-01-01", to = "2026-06-30" }
 "2026-S2" = { from = "2026-07-01", to = "2026-12-31" }
 
@@ -361,8 +414,30 @@ head_to_head_tiebreak = true
 [api]
 requests_per_minute = 70
 """
+)
 
 
-def write_template(path: Path) -> None:
-    """Write the commented config template. Overwrites; callers decide whether that's allowed."""
-    path.write_text(TEMPLATE, encoding="utf-8")
+def render_template(name: str, *, display_name: str, videogame_id: int | None) -> str:
+    """The commented template for config `name`. Without a game ID, loading it fails until
+    the user sets one, rather than scoring some other game.
+    """
+    if videogame_id is None:
+        game = "0                     # SET THIS: your game's start.gg videogame ID"
+    else:
+        game = f"{videogame_id}  # start.gg videogame ID"
+    return TEMPLATE.substitute(
+        name=name,
+        # A JSON string is also a valid TOML one, so quotes and backslashes are escaped.
+        display_name=json.dumps(display_name, ensure_ascii=False),
+        videogame_id=game,
+    )
+
+
+def write_template(path: Path, name: str, *, display_name: str, videogame_id: int | None) -> None:
+    """Write the template for config `name`, creating its folder if needed.
+
+    Overwrites; callers decide whether that's allowed.
+    """
+    text = render_template(name, display_name=display_name, videogame_id=videogame_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")

@@ -25,7 +25,8 @@ uv sync
 uv run runback --help
 ```
 
-Run every command below from `runback-app/` with `uv run runback ...`.
+Run every command below from `runback-app/` with `uv run runback ...`. Runback looks for your
+configs (`configs/`) and your token (`.env`) in the folder you run it from.
 
 ## start.gg API token
 
@@ -34,25 +35,33 @@ Run every command below from `runback-app/` with `uv run runback ...`.
 2. Give it to Runback in one of two ways:
    - set the `STARTGG_TOKEN` environment variable, e.g. in PowerShell
      `$env:STARTGG_TOKEN = "<your token>"`, or in bash `export STARTGG_TOKEN=<your token>`;
-   - or put the line `STARTGG_TOKEN=<your token>` in a `.env` file in the folder you run
-     Runback from (see `.env.example`). `.env` is gitignored.
+   - or put the line `STARTGG_TOKEN=<your token>` in `runback-app/.env` (see
+     `.env.example`). `.env` is gitignored.
 
 The token never goes in the config file, and Runback never logs, prints or caches it.
 A missing or rejected token exits with code 2.
 
 ## Writing a series config
 
+There's one config file per series **and** game, so you can keep several side by side:
+
 ```
-uv run runback init          # writes ./runback.toml (use --path to put it elsewhere)
+uv run runback init austin-weekly ssbu --videogame-id 1386   # writes configs/austin-weekly-ssbu.toml
 ```
 
-The template is commented. Each `[series.<name>]` table is one series; `<name>` is what
-you pass on the command line. A minimal series:
+`austin-weekly` and `ssbu` are names you choose (lowercase letters, digits and single
+hyphens). Together they make the config's name, `austin-weekly-ssbu`, which is what you pass
+to the other commands. Without `--videogame-id` the file gets `videogame_id = 0`, and
+Runback refuses to load it until you set the real ID. `configs/` is gitignored.
+
+Then edit the file. The template is commented, and its search terms, IDs, location and
+seasons are examples to replace. The file holds exactly one `[series.<name>]` table, and
+`<name>` must match the file name. A minimal config:
 
 ```toml
 timezone = "America/Chicago"         # how --from/--to dates are read
 
-[series.austin-weekly]
+[series.austin-weekly-ssbu]
 display_name = "Austin Weekly"
 videogame_id = 1386                  # Super Smash Bros. Ultimate
 search_terms = ["Austin Weekly"]     # names to search for
@@ -61,7 +70,7 @@ owner_ids = [123456]                 # organizer user IDs: the strongest common 
 expected_location = { city = "Austin", state = "TX" }
 event_name_exclude = "Redemption|Amateur|Ladder"
 
-[series.austin-weekly.seasons]
+[series.austin-weekly-ssbu.seasons]
 "2026-S1" = { from = "2026-01-01", to = "2026-06-30" }
 ```
 
@@ -98,6 +107,8 @@ A series needs `display_name`, `videogame_id` and at least one way to find tourn
 
 ### Other config sections
 
+Each config file has its own copy of these:
+
 - `[discovery]`: confidence thresholds and signal weights (see below).
 - `[scoring]`: the points table, participation points, multiplier curve and whether
   head-to-head breaks two-way ties (see below).
@@ -106,11 +117,29 @@ A series needs `display_name`, `videogame_id` and at least one way to find tourn
   entries are common culprits).
 - `[api]`: `requests_per_minute` (default 70; start.gg allows about 80).
 
+### Moving from an older `runback.toml`
+
+Runback used to read `./runback.toml`; it no longer does. To move yours:
+
+1. Move it to `configs/<series>-<game>.toml`, for example `configs/austin-weekly-ssbu.toml`.
+   If it has several series, make one file for each.
+2. Rename its tables to match the file name: `[series.austin-weekly]` becomes
+   `[series.austin-weekly-ssbu]`, and `[series.austin-weekly.seasons]` becomes
+   `[series.austin-weekly-ssbu.seasons]`.
+3. Saved answers (accepted/rejected tournaments, event choices) belong to the old name and
+   aren't carried over, so Runback asks again. `uv run runback decisions clear austin-weekly`
+   deletes the old ones.
+
+Or leave the file as it is and pass it explicitly: `--config path/to/runback.toml`.
+
 ## Usage
 
 ```
-uv run runback discover austin-weekly --season 2026-S1      # which tournaments count, and why
-uv run runback leaderboard austin-weekly --season 2026-S1   # the leaderboard
+uv run runback discover austin-weekly-ssbu --season 2026-S1      # which tournaments count, and why
+uv run runback leaderboard austin-weekly-ssbu --season 2026-S1   # the leaderboard
+
+# export it to a file; output/ is there for this, and its contents are gitignored
+uv run runback leaderboard austin-weekly-ssbu --season 2026-S1 --format csv --output output/austin-2026-S1.csv
 ```
 
 Period options, on every series command: `--from YYYY-MM-DD --to YYYY-MM-DD` (both
@@ -143,9 +172,11 @@ asked about.)
 
 ### Commands
 
+`SERIES` is a config name, like `austin-weekly-ssbu` (for `init`, just the series part).
+
 | Command | What it does |
 |---|---|
-| `runback init [--path P] [--force]` | Write the commented config template. |
+| `runback init SERIES GAME [--videogame-id N] [--display-name TEXT] [--force]` | Write a commented config to `configs/SERIES-GAME.toml`. |
 | `runback discover SERIES` | Show every candidate tournament with its confidence and reasons; ask about uncertain ones. |
 | `runback leaderboard SERIES` | Build the leaderboard. |
 | `runback player SERIES TAG_OR_ID` | One player's results: each event, placement, entrants, multiplier, points. |
@@ -164,8 +195,9 @@ asked about.)
   several possible events are left out and listed under "needs review"; the exit code
   is still 0.
 
-Global options go before the command: `--config PATH` (default `./runback.toml`),
-`--cache-dir PATH`, `-v` (debug log and tracebacks on stderr), `-q` (no progress or
+Global options go before the command: `--config-dir PATH` (default `configs`),
+`--config PATH` (use this exact file instead; it can have any name and hold several series,
+and `SERIES` picks one), `--cache-dir PATH`, `-v` (debug log and tracebacks on stderr), `-q` (no progress or
 status messages). Tables, CSV and JSON go to stdout; prompts, progress and messages go to
 stderr, so `runback leaderboard s --format csv > out.csv` works.
 

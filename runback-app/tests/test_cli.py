@@ -47,7 +47,7 @@ runner = CliRunner()
 
 @dataclass
 class Env:
-    config: Path
+    config_dir: Path
     cache: Path
     router: Router
     route: respx.Route
@@ -64,13 +64,14 @@ def fake_client(cfg: AppConfig | None = None) -> StartGGClient:
 
 @pytest.fixture
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockRouter) -> Env:
-    config = tmp_path / "runback.toml"
-    config.write_text(CONFIG_TOML, encoding="utf-8")
+    config_dir = tmp_path / "configs"
+    config_dir.mkdir()
+    (config_dir / f"{SERIES}.toml").write_text(CONFIG_TOML, encoding="utf-8")
     router = Router("small", "large", "in_progress", "search")
     route = respx_mock.post(ENDPOINT).mock(side_effect=router)
     monkeypatch.setattr(context, "make_client", fake_client)
     monkeypatch.setattr(context, "PAGE_SIZES", PageSizes(tournaments=2))
-    e = Env(config=config, cache=tmp_path / "cache", router=router, route=route)
+    e = Env(config_dir=config_dir, cache=tmp_path / "cache", router=router, route=route)
 
     # `large` was recorded with other page sizes than the search fixture, so cache it
     # first; it's COMPLETED, so the CLI run serves it from the cache.
@@ -87,7 +88,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockR
 def invoke(env: Env, *args: str, input: str | None = None) -> Any:
     return runner.invoke(
         app,
-        ["--config", str(env.config), "--cache-dir", str(env.cache), *args],
+        ["--config-dir", str(env.config_dir), "--cache-dir", str(env.cache), *args],
         input=input,
         env={"COLUMNS": "200"},
     )
@@ -256,12 +257,40 @@ def test_missing_config_exits_1(env: Env, tmp_path: Path) -> None:
     assert "Traceback" not in result.output
 
 
-def test_unknown_series_exits_1(env: Env) -> None:
+def test_unknown_config_name_exits_1_and_lists_the_others(env: Env) -> None:
     result = invoke(env, "leaderboard", "nope", "--no-input")
 
     assert result.exit_code == 1
-    assert "unknown series 'nope'" in result.stderr
+    error = " ".join(result.stderr.split())  # undo console wrapping
+    assert "no config named 'nope' in" in error
+    assert f"available: {SERIES}; create one with: runback init SERIES GAME" in error
     assert env.router.calls == []
+
+
+def test_config_dir_defaults_to_configs(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(env.config_dir.parent)
+    result = runner.invoke(
+        app, ["--cache-dir", str(env.cache), "leaderboard", SERIES, *PERIOD, "--no-input"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Anon Weekly leaderboard" in result.stdout
+
+
+def test_explicit_config_file_wins_over_config_dir(env: Env, tmp_path: Path) -> None:
+    # Any file name, several series: both only allowed with --config.
+    config = tmp_path / "mine.toml"
+    text = CONFIG_TOML.replace('Anon Weekly"', 'From File"', 1)
+    other = CONFIG_TOML.replace("anon-weekly", "other")
+    config.write_text(text + other, encoding="utf-8")
+
+    result = invoke(env, "--config", str(config), "leaderboard", SERIES, *PERIOD, "--no-input")
+    assert result.exit_code == 0, result.output
+    assert "From File leaderboard" in result.stdout
+
+    result = invoke(env, "--config", str(config), "leaderboard", "nope", "--no-input")
+    assert result.exit_code == 1
+    assert "unknown series 'nope'; configured series: anon-weekly, other" in result.stderr
 
 
 def test_bad_period_exits_1(env: Env) -> None:

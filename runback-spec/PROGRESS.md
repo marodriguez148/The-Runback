@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Next step:** 16 — `docs/steps/16-config-files.md` (then 14, a future feature: confirm with the user before starting it)
+**Next step:** 14 — `docs/steps/14-h2h-core.md` (a future feature: confirm with the user before starting it)
 
 ## Status
 | Step | Status | Commit |
@@ -20,7 +20,7 @@
 | 13 Polish | done | |
 | 14 H2H core (future) | todo | |
 | 15 H2H CLI (future) | todo | |
-| 16 Config files per series/game | todo | |
+| 16 Config files per series/game | done | |
 
 ## Decisions and deviations from the spec
 <!-- One line each: "step NN: what changed and why" -->
@@ -88,6 +88,9 @@
 - step 13: click usage errors (unknown option/command, missing argument, bad value, bare `runback` / `runback players` showing help) exit **1**, not click's 2, so 2 stays token-only (§11). Done by `cli/errors.py::RunbackGroup` (root `typer.Typer(cls=...)`), which sets `exit_code = 1` on any click `UsageError` from its `make_context`/`invoke`. Typer 0.29 vendors click as private `typer._click` (no `click` package installed), so `UsageError`/`Context` are imported from there; recheck on Typer upgrades.
 - step 13: Ctrl-C needed no code: Typer 0.29 turns `KeyboardInterrupt` into exit **130** with no traceback (`test_ctrl_c_exits_130_without_traceback`).
 - step 13: README rewritten for users (token, config walkthrough incl. finding `owner_ids`/`videogame_id` via a `tournament(slug){ owner{id} events{name videogame{id}} }` query, commands, discovery, scoring, cache, dev/live tests). Added `Runback/.github/workflows/ci.yml` (uv, Python 3.12: ruff, format check, mypy core, pytest with `--cov-fail-under=90`). Core coverage was already 98% before this step; tests and mypy core also pass on 3.12 locally.
+- step 16: `load_named_config` matches the name against `list_configs`, not the path, so names are case-sensitive on Windows too and can't leave the folder. A file with no series table gives `load_config`'s own "at least one [series.<name>] table" error.
+- step 16: the template's other sample values (search terms, name regex, owner ID, location, seasons) are kept as in §10, with a comment saying to replace them; only the table name, `display_name` and `videogame_id` are filled in. `display_name` is written escaped.
+- step 16: `init` now reports errors like the other commands (`Error: ...` via `exit_on_error`; unwritable folder → exit 1), and `--videogame-id` must be ≥ 1. It ignores `--config`. `load_config`'s missing-file hint now says `runback init SERIES GAME`.
 - step 01: mypy `strict = true` is global (mypy can't set strict per-module); the required check is still `mypy src/runback/core`. `pydantic.mypy` plugin enabled.
 
 ## Contract changes (also reflected in SPEC §18)
@@ -114,6 +117,8 @@
 
 - step 03 (addition): `errors.ServerError(ApiError)` (5xx after retries) and `errors.NetworkError(ApiError)` (no response after retries); both exit 3 like `ApiError`. `StartGGClient` gains keyword-only `max_attempts=5`, `rng: random.Random | None`, plus `close()` / context manager. `core/api/client.py`: `ENDPOINT`, `HttpxTransport(token, *, url=ENDPOINT, timeout=30.0)` (raises `NetworkError` on transport failure). `core/api/auth.py`: `get_token(env_file: Path | None = None, environ: Mapping[str, str] | None = None) -> str` (raises `AuthError`). `core/api/ratelimit.py`: `TokenBucket(requests_per_minute, *, clock, sleep, burst=5).acquire()`. Test helper `tests/helpers.py::FakeClock` (callable clock; `.sleep` advances it and records `.sleeps`).
 
+- step 16: `core/config.py` gains `DEFAULT_CONFIG_DIR`, `SLUG_PATTERN`, `config_name`, `config_path`, `list_configs`, `load_named_config`, and `render_template(name, *, display_name, videogame_id) -> str` (not in §20.5; the text `write_template` writes). `write_template(path, name, *, display_name, videogame_id)` replaces `write_template(path)`. `TEMPLATE` is now a `string.Template`, not a `str`. CLI `State`: `config_path: Path | None`, new `config_dir: Path`. `tests/test_cli.py::Env` has `config_dir` instead of `config`.
+
 ## Confirmed start.gg schema facts
 <!-- Field names, enum values, IDs verified against the live API -->
 Verified live on 2026-12-08 (step 04: schema introspection of every type/field the queries use, plus `uv run pytest -m live` and a probe over 25 past Ultimate "weekly" tournaments):
@@ -127,7 +132,7 @@ Verified live on 2026-12-08 (step 04: schema introspection of every type/field t
 - Not yet seen live: preview sets (`preview_...` IDs) in unstarted/active events, and a populated league.
 
 ## Known gaps / notes for later
-- step 12: `init` keeps its own error handling (exit 1 when the file exists without `--force`).
+- The README's example `leaderboard` table still shows Best as `1`, `2`; the console now prints `1st`, `2nd`.
 - step 12: the prompt shows `Tournament.num_attendees` as "Entrants" (`Candidate` has no event entrant count). Box-drawing tables rendered fine when stdout was redirected in PowerShell; not tested on a legacy cp1252 console.
 - step 03: the live smoke test now passes (run in step 04 via the token wrapper above).
 - Logging (added outside the step plan): core logs through loguru (`from loguru import logger`); `runback/__init__.py` disables the `runback` namespace so core stays silent by default. `runback -v` (`cli/log.py::setup_logging`) enables it at DEBUG to stderr. Logged: each API request (operation + variables, never the token), retries with backoff, page-size cuts, lookup-cache hit/miss, event cache vs fetch, migrations, token source, each discovery decision. Tests: `tests/conftest.py` `logs` fixture collects `"LEVEL message"` strings; an autouse fixture resets loguru after each test. Step 12 added `-q`, tracebacks on `-v`, and the progress-safe log sink.
